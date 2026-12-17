@@ -1,84 +1,124 @@
-import { budget } from '../operations/quota';
-import { mkdir, link, readFile, readdir, mkdtemp, rm } from 'node:fs/promises';
-import { pipeline } from 'node:stream/promises';
-import { createWriteStream } from 'node:fs';
-import { resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-const root = resolve(process.env.AUDIO_DIR || 'audio');
-export const file = (key: string) => resolve(root, key);
-export async function upload(key: string, q: any) {
-  await mkdir(file(key.split('/')[0]), { recursive: true });
-  const temp = file(key + '.' + randomUUID());
-  try {
-    await pipeline(q, createWriteStream(temp));
-    await link(temp, file(key)).catch((error) => {
-      if (error.code !== 'EEXIST') throw error;
+import { exec, storage, limits } from './storage';
+import { merge, recognize, connection, Part } from './bailian';
+import { measured } from '../usage/record';
+import { settings } from '../database/settings';
+import { Lease, checkpoint } from '../operations/lease';
+import { db } from '../database/store';
+
+export async function segment(path: string, dir: string, seconds = limits.segment) {
+  await exec(
+    'ffmpeg',
+    [
+      '-nostdin',
+      '-v',
+      'error',
+      '-protocol_whitelist',
+      'file',
+      '-i',
+      path,
+      '-map',
+      '0:a:0',
+      '-ac',
+      '1',
+      '-ar',
+      '16000',
+      '-b:a',
+      '48k',
+      '-threads',
+      '1',
+      '-f',
+      'segment',
+      '-segment_time',
+      String(seconds),
+      '-segment_list',
+      dir + '/parts.csv',
+      dir + '/%06d.mp3',
+    ],
+    { timeout: limits.decode },
+  );
+  return (await readFile(dir + '/parts.csv', 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [file, start, end] = line.split(',');
+      return {
+        file: dir + '/' + file,
+        offset: Math.round(+start * 1000),
+        duration: Math.round((+end - +start) * 1000),
+      };
     });
-  } finally {
-    await rm(temp, { force: true });
-  }
 }
-export async function transcribe(
-  key: string,
-  parts: Record<string, string>,
-  save: (part: string, text: string) => Promise<boolean>,
-) {
-  const env = process.env;
-  if (!env.ASR_KEY) throw Error('ASR');
+export async function transcribe(job: Lease, id: string, run: string) {
+  const { asr_model: asrModel } = await settings();
+  const row = await storage.read(job.u, id);
   const dir = await mkdtemp(tmpdir() + '/nota-');
   try {
-    await promisify(execFile)(
-      'ffmpeg',
-      [
-        '-v',
-        'error',
-        '-i',
-        file(key),
-        '-vn',
-        '-ac',
-        '1',
-        '-ar',
-        '16000',
-        '-b:a',
-        '48k',
-        '-f',
-        'segment',
-        '-segment_time',
-        '600',
-        dir + '/%06d.mp3',
-      ],
-      { timeout: 300000 },
-    );
-    let text = '';
-    for (const part of (await readdir(dir)).sort()) {
-      if (parts[part] !== undefined) {
-        text += parts[part] + '\n';
+    const cached = await db.query('select part,result from audio_parts where u=$1 and id=$2', [
+      job.u,
+      id,
+    ]);
+    const parts: Part[] = [];
+    const segments = await segment(row.path, dir);
+    for (const [index, { file, offset, duration }] of segments.entries()) {
+      const saved = cached.find((r) => r.part === index);
+      if (saved) {
+        parts.push(saved.result);
         continue;
       }
-      const form = new FormData();
-      form.append(
-        'file',
-        new Blob([new Uint8Array(await readFile(dir + '/' + part))], { type: 'audio/mpeg' }),
-        part,
+      connection();
+      const audio = await readFile(file);
+      if (
+        !(await checkpoint(job, async (j, d, m) => {
+          await m.query("update audio_files set status='transcribing' where u=$1 and id=$2", [j.u, id]);
+          return true;
+        }))
+      )
+        throw Error('lost lease');
+      const result = await measured(
+        job,
+        {
+          run,
+          kind: 'asr',
+          model: asrModel,
+          provider: 'bailian',
+          step: index + 1,
+          part: index + 1,
+          bytes: audio.length,
+          audioMs: Math.max(0, Math.min(duration, Number(row.duration_ms) - offset)),
+        },
+        (r) =>
+          recognize(asrModel, audio, r, async (text) => {
+            await checkpoint(job, (_, d) => {
+              d.asrPreview = parts.map((p) => p.text).join('') + text;
+            });
+          }),
       );
-      form.append('model', env.ASR_MODEL || 'whisper-large-v3-turbo');
-      await budget();
-      const res = await fetch(env.ASR_URL || 'https://api.groq.com/openai/v1/audio/transcriptions', {
-        method: 'POST',
-        body: form,
-        headers: { Authorization: 'Bearer ' + env.ASR_KEY },
-        signal: AbortSignal.timeout(120000),
-      });
-      if (!res.ok) throw Error('ASR');
-      const segment = ((await res.json()) as { text: string }).text;
-      if (typeof segment !== 'string' || !(await save(part, segment))) throw Error('ASR checkpoint');
-      text += segment + '\n';
+      const part = { ...result, offset };
+      if (
+        !(await checkpoint(job, async (j, d, m) => {
+          await m.query('insert into audio_parts values($1,$2,$3,$4,$5) on conflict do nothing', [
+            j.u,
+            id,
+            index,
+            offset,
+            part,
+          ]);
+          return true;
+        }))
+      )
+        throw Error('lost lease');
+      parts.push(part);
     }
-    if (!text.trim()) throw Error('ASR');
-    return text.trim();
+    const merged = merge(parts);
+    if (!merged.text.trim()) throw Error('empty transcript');
+    await checkpoint(job, async (j, d, m) => {
+      d.transcript = merged.text;
+      delete d.asrPreview;
+      d.sentences = merged.sentences.map(({ words, ...sentence }) => sentence);
+      await m.query("update audio_files set status='recognized' where u=$1 and id=$2", [j.u, id]);
+    });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -1,0 +1,40 @@
+name: nota
+services:
+  db:
+    image: public.ecr.aws/docker/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?configure deploy/.env}
+      POSTGRES_DB: nota
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready","-U","postgres","-d","nota"]
+      interval: 5s
+  backend:
+    build: .
+    restart: unless-stopped
+    env_file: ../apps/backend/.env
+    environment:
+      DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db/nota
+    volumes: [recordings:/audio]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://localhost:4000/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      start_interval: 3s
+      start_period: 30s
+    depends_on:
+      db: {condition: service_healthy}
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["${HTTP_PORT:-80}:80","${HTTPS_PORT:-443}:443"]
+    volumes:
+      - certs:/data
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./release/web:/srv:ro
+    depends_on:
+      backend: {condition: service_healthy}
+volumes:
+  database:
+  recordings:
+  certs:

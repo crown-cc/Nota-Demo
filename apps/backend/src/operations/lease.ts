@@ -12,7 +12,7 @@ export type Job = Lease & {
 
 export async function claim(): Promise<Lease | undefined> {
   const [[job]] = await db.query(`
- update jobs set state='running',lease=now()+interval '90 seconds',fence=fence+1
+ update jobs set state='running',started=coalesce(started,now()),ended=null,lease=now()+interval '90 seconds',fence=fence+1
  where id=(
    select id from jobs
    where state in ('queued','running') and lease<=now()

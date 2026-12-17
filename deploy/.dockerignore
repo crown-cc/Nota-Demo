@@ -1,0 +1,5 @@
+*
+!release/
+release/*
+!release/api/
+**/.env*

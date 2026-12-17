@@ -1,6 +1,6 @@
 import type { Job } from './lease';
 import { EntityManager } from 'typeorm';
-import { db, day } from '../database/store';
+import { day } from '../database/store';
 export async function finish(m: EntityManager, j: Job, state: string) {
   if (j.billing === 'reserved') {
     j.billing = state === 'failed' && !j.ctx.effect ? 'released' : 'committed';
@@ -11,7 +11,7 @@ export async function finish(m: EntityManager, j: Job, state: string) {
       [j.id, j.billing],
     );
   }
-  await m.query('update jobs set state=$2,billing=$3,ctx=$4,lease=now() where id=$1', [
+  await m.query('update jobs set ended=now(),state=$2,billing=$3,ctx=$4,lease=now() where id=$1', [
     j.id,
     state,
     j.billing,
@@ -45,10 +45,10 @@ export async function reserve(m: EntityManager, j: Job, pro: boolean) {
   await m.query("update jobs set state='queued',tries=0,lease=now(),ctx=$2 where id=$1", [j.id, j.ctx]);
   return true;
 }
-export async function budget() {
-  const rows = await db.query(
-    `insert into spending values(${day},1) on conflict(day) do update set calls=spending.calls+1 where spending.calls<$1 returning calls`,
-    [Number(process.env.DAILY_CALLS || 300)],
+export async function budget(manager: EntityManager) {
+  const rows = await manager.query(
+    `insert into spending select ${day},1 from ai_settings where daily_calls>0 on conflict(day) do update set calls=spending.calls+1 where spending.calls<(select daily_calls from ai_settings) returning calls`,
+    [],
   );
   if (!rows.length) throw Error('global budget');
 }

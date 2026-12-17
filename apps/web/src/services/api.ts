@@ -42,6 +42,7 @@ export function useResources(error: (msg: string) => void) {
     stream.onmessage = (e) => {
       const { k } = JSON.parse(e.data);
       refresh(k);
+      if (k === 'notes' || k === 'queryHistory') cache.invalidateQueries({ queryKey: [uid, 'usage'] });
       if (k === 'notes' || k === 'queryHistory') refresh('quota');
     };
     return () => stream.close();

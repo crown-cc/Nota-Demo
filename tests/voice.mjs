@@ -36,13 +36,17 @@ try {
     await button('停止并试听');
     await button('试听录音');
     await p.waitForTimeout(400);
+    // Exercise real file persistence without submitting synthetic audio to paid services.
+    let audioId;
+    await p.route('**/api/create', (route) => {
+      audioId = route.request().postDataJSON()[0].audio.id;
+      return route.fulfill({ status: 503, body: 'test interruption' });
+    });
     await button('提交并 AI 整理');
-    await p.waitForTimeout(700);
-    console.log((await p.locator('body').innerText()).slice(-200));
-    await p.waitForURL(/note=/);
+    await expect(p.getByText(/提交失败/)).toBeVisible();
     await p.reload({ waitUntil: 'domcontentloaded' });
-    const [note] = await (await p.request.get('http://localhost:3000/api/notes')).json();
-    const file = await p.request.get('http://localhost:3000' + note.audio.objectUrl);
+    await expect(p.getByText(/未提交/)).toBeVisible();
+    const file = await p.request.get('http://localhost:3000/api/audio/' + audioId);
     expect(file.ok()).toBe(true);
     expect((await file.body()).length).toBeGreaterThan(1000);
     console.log('audio bytes', (await file.body()).length);

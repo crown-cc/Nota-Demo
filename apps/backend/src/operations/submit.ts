@@ -61,6 +61,15 @@ export async function submit(
       Object.assign(d, { question: str.parse(id), answer: '', citations: [], searchSteps: [] });
     if (action === 'create') {
       const { source, audio } = captureSchema.parse(id);
+      if (audio) {
+        const [[file]] = await m.query(
+          "update audio_files set note=$3,status='saved' where u=$1 and id=$2 and note is null and status='uploaded' returning *",
+          [u, audio.id, item],
+        );
+        if (!file) throw new ConflictException();
+        audio.durationSec = Number(file.duration_ms) / 1000;
+        audio.mimeType = file.mime;
+      }
       Object.assign(d, {
         source,
         audio: audio && { ...audio, objectUrl: '/api/audio/' + audio.id },
@@ -84,7 +93,8 @@ export async function submit(
         item,
       ]);
       d.agentTrace = [];
-    } else if (j.ctx.round >= Number(process.env.MAX_STEPS || 8)) j.ctx.round = 0;
+    } else if (j.ctx.round >= (await m.query('select max_steps from ai_settings'))[0].max_steps)
+      j.ctx.round = 0;
   }
   d.lastOperationId = j.id;
   d.updatedAt = createdAt;

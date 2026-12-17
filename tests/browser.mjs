@@ -26,7 +26,12 @@ try {
     await expect(p.getByText('save_note_summary', { exact: true }).first()).toBeVisible({
       timeout: 10000,
     });
-    console.log(width, (await p.locator('body').innerText()).slice(0, 210));
+    await p.getByText('本次 AI 消耗', { exact: true }).click();
+    await expect(p.getByText(/次模型请求/)).toBeVisible();
+    await p.goto('http://localhost:3000/?page=settings');
+    await p.getByText('30 天', { exact: true }).click();
+    await expect(p.getByText(/累计 · 1 次操作/)).toBeVisible();
+    console.log(width, 'Agent and usage passed');
     await p.close();
   }
 } finally {

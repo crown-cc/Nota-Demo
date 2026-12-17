@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../config';
 import { DataSource, EntityManager } from 'typeorm';
 import { readFileSync } from 'node:fs';
 import { ConflictException } from '@nestjs/common';
@@ -15,7 +15,7 @@ export async function init() {
     await m.query(
       'create table if not exists migrations(version text primary key, installed timestamptz default now())',
     );
-    for (const version of ['001-initial', '002-integrity']) {
+    for (const version of ['001-initial', '002-integrity', '003-media-usage', '004-settings']) {
       const rows = await m.query(
         'insert into migrations(version) values($1) on conflict do nothing returning version',
         [version],

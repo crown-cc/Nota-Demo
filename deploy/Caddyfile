@@ -1,4 +1,4 @@
-{$DOMAIN:localhost} {
+localhost {
  encode gzip
  handle /api/* {
   reverse_proxy backend:4000

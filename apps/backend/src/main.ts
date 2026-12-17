@@ -1,3 +1,5 @@
+import { UsageController } from './usage/controller';
+import { storage } from './media/storage';
 import 'reflect-metadata';
 import { Module, Controller, Get, Catch, ArgumentsHost } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -20,10 +22,13 @@ class InvalidInput {
     host.switchToHttp().getResponse().status(400).json({ message: '参数格式有误' });
   }
 }
-@Module({ controllers: [HealthController, AuthController, AudioController, WorkspaceController] })
+@Module({
+  controllers: [HealthController, AuthController, AudioController, UsageController, WorkspaceController],
+})
 class AppModule {}
 export async function server() {
   await init();
+  await storage.indexExisting();
   const app = await NestFactory.create(AppModule, { logger: ['error'], bodyParser: false });
   app.setGlobalPrefix('api');
   app.use(require('express').json({ limit: '16mb' }));

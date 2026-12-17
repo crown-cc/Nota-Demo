@@ -1,3 +1,7 @@
+import { init, db } from '../src/database/store';
+import { settings } from '../src/database/settings';
+import { measured } from '../src/usage/record';
+import { randomUUID } from 'node:crypto';
 import { infer } from '../src/agent/model';
 const cases = [
   ['窗外的桂花开了，空气很清新。', 'save_note_summary'],
@@ -7,12 +11,36 @@ const cases = [
   ['上周我和谁开会？', 'search_notes'],
 ];
 async function evaluate() {
+  await init();
+  const cfg = await settings();
+  const [owner] = await db.query('insert into accounts(profile) values($1) returning id', [
+    { role: 'evaluation' },
+  ]);
+
   for (const [input, expected] of cases) {
-    const { calls, ms, tokens } = await infer(
-      { now: '2026-12-17T01:00:00Z', input, results: [] },
-      expected === 'search_notes',
-      'Asia/Shanghai',
+    const [job] = await db.query(
+      "insert into jobs(u,key,k,item,state,started) values($1,$2,'evaluation',gen_random_uuid(),'completed',now()) returning *",
+      [owner.id, randomUUID()],
     );
+    const { calls, ms, tokens } = await measured(
+      job,
+      {
+        run: randomUUID(),
+        provider: new URL(cfg.text_url).hostname === 'api.deepseek.com' ? 'deepseek' : 'compatible',
+        model: cfg.text_model,
+        kind: 'evaluation',
+        step: 1,
+      },
+      (receipt) =>
+        infer(
+          { now: '2026-12-17T01:00:00Z', input, results: [] },
+          expected === 'search_notes',
+          'Asia/Shanghai',
+          receipt,
+          cfg,
+        ),
+    );
+    await db.query('update jobs set ended=now() where id=$1', [job.id]);
     const names = calls.map((c) => c.name);
     const ok =
       (expected !== 'search_notes' ||
@@ -38,4 +66,4 @@ async function evaluate() {
     console.log(JSON.stringify({ input, expected, ok, calls, ms, tokens }));
   }
 }
-evaluate();
+evaluate().finally(() => db.isInitialized && db.destroy());

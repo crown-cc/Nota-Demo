@@ -10,7 +10,6 @@
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "tsx": "^4.23.16",
     "typeorm": "~0.3.31",
     "undici": "^7.30.5",
     "zod": "^4.6.7",
@@ -18,6 +17,12 @@
   },
   "name": "backend",
   "scripts": {
-    "dev": "cd ../.. && tsx apps/backend/src/main.ts"
+    "dev": "tsx src/main.ts"
+  },
+  "files": [
+    "migrations"
+  ],
+  "devDependencies": {
+    "tsx": "^4.23.16"
   }
 }

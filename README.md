@@ -9,10 +9,10 @@
 ```sh
 pnpm install --frozen-lockfile
 createdb nota_builder
-cp .env.example .env
+cp -n apps/backend/.env.example apps/backend/.env
 ```
 
-填写 `.env` 中的 [DeepSeek API Key](https://platform.deepseek.com/api_keys) 和 [Groq ASR Key](https://console.groq.com/keys)。本地数据库需要密码时修改 DATABASE_URL。仅体验文字流程可省略 ASR_KEY。音频原件保存在本地，识别时分片发送给 ASR 提供方，文本和必要的历史片段发送给模型。
+在 `apps/backend/.env` 填写 `DEEPSEEK_API_KEY`、百炼北京工作空间的 `BAILIAN_BASE_URL` 和 `BAILIAN_API_KEY`。工作空间地址形如 `https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`。模型与预算在 PostgreSQL 中配置。仅体验文字可省略百炼。音频原件保存在本地，转写时分片发送给百炼，必要文本发送给 DeepSeek。
 
 ```sh
 pnpm dev
@@ -31,10 +31,11 @@ createdb nota_test
 pnpm test
 pnpm lint
 pnpm build
-pnpm evaluate
 pnpm test:browser
+pnpm evaluate
+pnpm test:live
 ```
 
-测试数据库必须独立且库名为 nota_test，可设置 TEST_DATABASE_URL。最后两项会真实调用模型，浏览器测试需启动本地服务并安装 Chrome，测试注册随机账号并使用合成音源。
+测试数据库必须独立且库名为 nota_test，可设置 TEST_DATABASE_URL。最后两项会真实调用模型，浏览器测试需启动本地服务并安装 Chrome，录音恢复测试使用合成音源并在创建 AI 任务前模拟断网。
 
 [验收和录制流程](docs/验收.md) · [架构与单机运行](docs/运行.md) · [模型样例结果](docs/eval.jsonl)

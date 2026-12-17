@@ -59,6 +59,8 @@ export function command(user: UserAccount, action: string, args: any[], key: str
       case 'deleteNote':
         if (['processing', 'queued', 'waiting_input', 'transcribing'].includes(d.status))
           throw new ConflictException();
+        if (d.audio)
+          await m.query("update audio_files set status='deleted' where u=$1 and note=$2", [u, id]);
         await m.query('delete from items where u=$1 and k=$2 and id=$3', [u, k, id]);
         return true;
       case 'acceptSuggestion':

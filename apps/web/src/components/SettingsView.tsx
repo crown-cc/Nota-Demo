@@ -1,3 +1,4 @@
+import { Usage } from './Usage';
 import { Check, Info, LogOut, Moon, RotateCcw, Shield, Sun, Users } from 'lucide-react';
 import { QuotaState, ThemeMode, UserAccount } from '../types/nota';
 
@@ -221,6 +222,7 @@ export function SettingsView({
             </div>
           </div>
         </section>
+        <Usage uid={user.id} />
 
         <button
           type="button"

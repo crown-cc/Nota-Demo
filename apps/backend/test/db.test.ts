@@ -208,3 +208,215 @@ test('SSE resumes after Last-Event-ID without replaying acknowledged events', as
   await write();
   expect(Number(await readNext(one))).toBeGreaterThan(Number(one));
 });
+import { measured, settle } from '../src/usage/record';
+import { storage, exec } from '../src/media/storage';
+import { tmpdir } from 'node:os';
+import { rm, readFile } from 'node:fs/promises';
+async function login() {
+  const agent = request.agent(app.getHttpServer());
+  const email = randomUUID() + '@example.org';
+  await agent
+    .post('/api/login')
+    .set('x-nota', '1')
+    .send({ email, password: randomUUID(), register: true })
+    .expect(200);
+  const { body: user } = await agent.get('/api/user');
+  return { agent, user };
+}
+test('failed calls, replay and refund are independent of pricing snapshots', async () => {
+  const { agent, user } = await login();
+  const id = await command(user, 'create', note, randomUUID());
+  const [job] = await db.query('select * from jobs where item=$1', [id]);
+  const meta = {
+    run: randomUUID(),
+    kind: 'asr',
+    provider: 'bailian',
+    model: 'qwen-audio-3.1-asr-flash',
+    step: 1,
+    audioMs: 15000,
+    part: 1,
+    bytes: 10000,
+  };
+  await expect(
+    measured(job, meta, async (r) => {
+      r.raw = { input_tokens: 100, output_tokens: 10, total_tokens: 110 };
+      throw Error('failed');
+    }),
+  ).rejects.toThrow();
+  await measured(job, meta, async (r) => {
+    r.raw = { input_tokens: 200, output_tokens: 20, total_tokens: 220 };
+  });
+  const [first] = await db.query('select * from ai_requests where operation=$1 order by started', [
+    job.id,
+  ]);
+  await settle([
+    first.id,
+    new Date(),
+    2,
+    'failed',
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+  ]);
+  await command(user, 'stop', [id], randomUUID());
+  const { body: detail } = await agent.get('/api/usage/' + job.id).expect(200);
+  expect(detail.requests).toHaveLength(2);
+  expect(detail.requests[1].retry).toBe(1);
+  expect(detail.tokens).toBe('330');
+  expect(detail.cost).toBe('0.000321000000');
+  expect((await agent.get('/api/quota')).body.used).toBe(0);
+  expect((await agent.get('/api/usage')).body.periods[0].operations).toBe(1);
+  const other = await login();
+  await other.agent.get('/api/usage/' + job.id).expect(404);
+  expect((await other.agent.get('/api/usage')).body.operations).toHaveLength(0);
+});
+test('authenticated audio lifecycle, content validation and range', async () => {
+  const { agent, user } = await login(),
+    other = await login(),
+    id = randomUUID();
+  const endpoint = '/api/audio/' + id;
+  await agent
+    .put(endpoint)
+    .set('x-nota', '1')
+    .set('Content-Type', 'audio/wav')
+    .send(Buffer.from('oops'))
+    .expect(400);
+  const path = tmpdir() + '/' + id + '.wav';
+  await exec('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=1', path]);
+  const data = await readFile(path);
+  await rm(path);
+  await agent
+    .put(endpoint)
+    .set('x-nota', '1')
+    .set('Content-Type', 'application/octet-stream')
+    .send(data)
+    .expect(200);
+  await other.agent.get(endpoint).expect(404);
+  await agent.get(endpoint).set('Range', 'bytes=0-19').expect(206).expect('Content-Length', '20');
+  await agent.get(endpoint + '?download=1').expect('Content-Disposition', /attachment/);
+  const args = [
+    {
+      rawText: '音频',
+      source: 'upload',
+      audio: { id, fileName: 'a.wav', mimeType: 'audio/wav', durationSec: 0, waveformPeaks: [] },
+    },
+  ];
+  await expect(command(other.user, 'create', args, randomUUID())).rejects.toThrow();
+  const item = await command(user, 'create', args, randomUUID());
+  await command(user, 'stop', [item], randomUUID());
+  await command(user, 'deleteNote', [item], randomUUID());
+  await storage.cleanup();
+  await agent.get(endpoint).expect(404);
+});
+import { vi } from 'vitest';
+test('mock provider streams through real worker, duplicate events and one text retry', async () => {
+  const { user, agent } = await login(),
+    id = randomUUID();
+  const path = tmpdir() + '/' + id + '.wav';
+  await exec('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=2', path]);
+  const bytes = await readFile(path);
+  await rm(path);
+  await agent
+    .put('/api/audio/' + id)
+    .set('x-nota', '1')
+    .set('Content-Type', 'application/octet-stream')
+    .send(bytes)
+    .expect(200);
+  const item = await command(
+    user,
+    'create',
+    [
+      {
+        rawText: '语音',
+        source: 'voice',
+        audio: { id, fileName: 'test.wav', mimeType: 'audio/wav', durationSec: 2, waveformPeaks: [] },
+      },
+    ],
+    randomUUID(),
+  );
+  vi.stubEnv('BAILIAN_API_KEY', 'test');
+  vi.stubEnv('BAILIAN_BASE_URL', 'https://test.cn-beijing.maas.aliyuncs.com/compatible-mode/v1');
+  vi.stubEnv('DEEPSEEK_API_KEY', 'test');
+  let audio = 0,
+    text = 0;
+  const sse = (chunks: any[]) =>
+    new Response(chunks.map((x) => 'data: ' + JSON.stringify(x) + '\n\n').join(''), {
+      headers: { 'Content-Type': 'text/event-stream' },
+    });
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url.includes('cn-beijing')) {
+      audio++;
+      const payload = JSON.parse(String(init.body));
+      expect(payload.input.messages[0].content[0].input_audio.data).toMatch(/^data:audio\/mpeg;base64,/);
+      const frame = {
+        request_id: 'test',
+        output: { text: '把买书加入待办。' },
+        usage: { input_tokens: 90, output_tokens: 10, total_tokens: 100 },
+      };
+      return sse([frame, frame]);
+    }
+    text++;
+    if (text === 1) return new Response('busy', { status: 503 });
+    const tools = [
+      ['save_note_summary', { title: '购书', summary: '买书', tags: [], keyPoints: [] }],
+      ['create_todo', { title: '买书' }],
+    ].map(([name, p], index) => ({
+      index,
+      id: 'call_' + index,
+      type: 'function',
+      function: { name, arguments: JSON.stringify(p) },
+    }));
+    return sse([
+      {
+        id: 't' + text,
+        choices: [
+          {
+            index: 0,
+            delta: text === 2 ? { tool_calls: tools } : { content: '完成' },
+            finish_reason: text === 2 ? 'tool_calls' : 'stop',
+          },
+        ],
+      },
+      {
+        id: 't' + text,
+        choices: [],
+        usage: {
+          prompt_tokens: 8,
+          completion_tokens: 2,
+          total_tokens: 10,
+          prompt_cache_hit_tokens: 2,
+          prompt_cache_miss_tokens: 6,
+        },
+      },
+    ]);
+  });
+  try {
+    await work();
+    await db.query('update jobs set lease=now() where item=$1', [item]);
+    await work();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+  const [job] = await db.query('select * from jobs where item=$1', [item]);
+  expect(audio).toBe(1);
+  expect(text).toBe(3);
+  expect(job.state).toBe('completed');
+  const { body: d } = await agent.get('/api/usage/' + job.id).expect(200);
+  expect(d.calls).toBe(4);
+  expect(d.unknown_calls).toBe(1);
+  expect(d.tokens).toBe('120');
+  expect(d.tools).toBe(2);
+  expect(d.cost).toBeNull();
+  expect((await agent.get('/api/quota')).body.used).toBe(1);
+  expect((await agent.get('/api/todos')).body).toHaveLength(1);
+  await command(user, 'deleteNote', [item], randomUUID());
+  await storage.cleanup();
+}, 15000);

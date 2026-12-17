@@ -1,3 +1,4 @@
+import { OperationUsage } from './Usage';
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
@@ -273,6 +274,30 @@ export function NoteDetailView({
 
         {/* Audio Player */}
         {note.audio && <AudioPlayer audio={note.audio} />}
+        {note.audio && (
+          <div className="text-xs text-[var(--nota-text-muted)]">
+            <a href={note.audio.objectUrl + '?download=1'} download={note.audio.fileName}>
+              下载原始音频
+            </a>
+            {note.asrPreview && <p className="mt-2">{note.asrPreview}</p>}
+            {!!note.sentences?.length && (
+              <details className="mt-2">
+                <summary>转写时间轴</summary>
+                {note.sentences
+                  .filter((s) => s.text?.trim())
+                  .map((s, i) => (
+                    <p key={i} className="my-2">
+                      {(s.begin_time / 1000).toFixed(1)} 秒 ·{' '}
+                      {s.speaker_id != null && s.speaker_id >= 0
+                        ? '说话人 ' + s.speaker_id
+                        : '说话人未标定'}{' '}
+                      {s.text}
+                    </p>
+                  ))}
+              </details>
+            )}
+          </div>
+        )}
 
         {/* AI Summary & Key Points */}
         <section className="space-y-2.5">
@@ -609,6 +634,7 @@ export function NoteDetailView({
               })}
             </div>
           )}
+          {note.lastOperationId && <OperationUsage uid={note.userId} id={note.lastOperationId} />}
         </section>
 
         {/* Raw Text / Transcript */}

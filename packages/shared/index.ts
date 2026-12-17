@@ -48,6 +48,8 @@ export interface ClarificationPrompt {
 }
 
 export interface NoteItem {
+  asrPreview?: string;
+  sentences?: { text: string; begin_time: number; speaker_id?: number }[];
   id: string;
   userId: string;
   title: string;
@@ -197,3 +199,61 @@ export const captureSchema = z
   })
   .refine((v) => (v.source === 'text' ? !v.audio : !!v.audio));
 export type Capture = z.infer<typeof captureSchema>;
+export interface UsageTotals {
+  operations: number;
+  calls: number;
+  tokens: string | null;
+  unknown_calls: number;
+  audio_ms: string | null;
+  cost: string | null;
+  currency: string | null;
+}
+export interface UsageSummary {
+  periods: (UsageTotals & { period: 'today' | 'month' | 'all' })[];
+  groups: (UsageTotals & { model: string; kind: string })[];
+  trend: (UsageTotals & { age: number })[];
+  operations: {
+    operation: string;
+    started: string;
+    title: string | null;
+    tokens: string | null;
+    unknown_calls: number;
+  }[];
+}
+export interface UsageDetail {
+  operation: string;
+  calls: number;
+  tools: number;
+  unknown_calls: number;
+  elapsed_ms: string;
+  tokens: string | null;
+  input: string | null;
+  output: string | null;
+  asr_input: string | null;
+  asr_output: string | null;
+  text_input: string | null;
+  text_output: string | null;
+  hit: string | null;
+  miss: string | null;
+  cost: string | null;
+  asr_cost: string | null;
+  text_cost: string | null;
+  requests: {
+    id: string;
+    model: string;
+    kind: string;
+    step: number;
+    status: string;
+    ms: string | null;
+    retry: number;
+    price: { currency: string } | null;
+    input: string | null;
+    output: string | null;
+    total: string | null;
+    hit: string | null;
+    miss: string | null;
+    reasoning: string | null;
+    audio_ms: string | null;
+    cost: string | null;
+  }[];
+}

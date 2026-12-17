@@ -1,4 +1,7 @@
 {
   "name": "shared",
-  "main": "index.ts"
+  "main": "index.ts",
+  "dependencies": {
+    "zod": "4"
+  }
 }

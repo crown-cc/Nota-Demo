@@ -1,20 +1,23 @@
-import 'dotenv/config';
+import { credentials } from '../config';
+import type { Receipt } from '../usage/record';
+import type { Settings } from '../database/settings';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { streamText, tool } from 'ai';
 import { EnvHttpProxyAgent, setGlobalDispatcher } from 'undici';
 import { z } from 'zod';
 if (process.env.HTTPS_PROXY) setGlobalDispatcher(new EnvHttpProxyAgent());
-const env = process.env;
-const model = createOpenAICompatible({
-  name: 'deepseek',
-  baseURL: env.AI_URL || 'https://api.deepseek.com',
-  apiKey: env.DEEPSEEK_API_KEY || env.DEEPSEEK_AUTH_TOKEN,
-  includeUsage: true,
-  transformRequestBody: (body) =>
-    env.AI_URL && !env.AI_URL.includes('api.deepseek.com')
-      ? body
-      : { ...body, thinking: { type: 'disabled' } },
-})(env.AI_MODEL || 'deepseek-flash');
+function adapter(cfg: Settings) {
+  return createOpenAICompatible({
+    name: 'deepseek',
+    baseURL: cfg.text_url,
+    apiKey: credentials.deepseek,
+    includeUsage: true,
+    transformRequestBody: (body) =>
+      new URL(cfg.text_url).hostname === 'api.deepseek.com'
+        ? { ...body, thinking: { type: 'disabled' } }
+        : body,
+  })(cfg.text_model);
+}
 const s = z.string().min(1),
   time = z.iso.datetime({ offset: true });
 const schemas = {
@@ -31,7 +34,14 @@ const schemas = {
   search_notes: z.object({ keywords: z.array(s), from: time.optional(), to: time.optional() }),
   answer: z.object({ answer: s, quotes: z.array(z.object({ id: s, excerpt: s })) }),
 };
-export async function infer(ctx: any, query: boolean, timezone: string) {
+export async function infer(
+  ctx: any,
+  query: boolean,
+  timezone: string,
+  receipt: Receipt,
+  config: Settings,
+) {
+  const model = adapter(config);
   const start = Date.now();
   const localDate = new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
@@ -45,10 +55,15 @@ export async function infer(ctx: any, query: boolean, timezone: string) {
 
   const tools: any = {};
   for (const [name, inputSchema] of Object.entries(schemas))
-    if (query ? ['search_notes', 'answer'].includes(name) : name !== 'answer')
+    if (
+      query
+        ? ['search_notes', 'answer'].includes(name)
+        : name !== 'answer' && !(ctx.summary && name === 'save_note_summary')
+    )
       tools[name] = tool({ inputSchema: inputSchema as z.ZodType<Record<string, unknown>> });
   const result = streamText({
     model,
+    includeRawChunks: true,
     tools,
     maxRetries: 0,
     abortSignal: AbortSignal.timeout(65000),
@@ -63,15 +78,31 @@ export async function infer(ctx: any, query: boolean, timezone: string) {
         ? '本地本周一是' +
           weekStart +
           '。search_notes 使用左闭右开时间范围，周一零点起至下一周一零点，不含终点。先search_notes，扩展关键词按OR查询，空数组表示不限关键词。再用answer回答并逐字引用原文，缺乏依据返回空quotes。'
-        : '必须调用save_note_summary，摘要只写原文事实，勿在摘要中声称已执行操作。仅当原文明示考虑中但没有确定的事项时可在suggestions提出建议，普通随笔不建议，不重复已执行动作。仅明确要做的事创建待办，明确要求提醒则创建提醒，分别计算各事项日期，提醒时间不明确用ask_user。全部完成后仅回复完成。'),
-    prompt: JSON.stringify({ input: ctx.input, reply: ctx.reply, results: ctx.results }),
+        : (ctx.summary
+            ? '摘要已保存。'
+            : '必须调用save_note_summary，摘要只写原文事实，勿在摘要中声称已执行操作。') +
+          '仅当原文明示考虑中但没有确定的事项时可在suggestions提出建议，普通随笔不建议，不重复已执行动作。仅明确要做的事创建待办，明确要求提醒则创建提醒，分别计算各事项日期，提醒时间不明确用ask_user。全部完成后仅回复完成。'),
+    prompt: JSON.stringify({
+      input: ctx.input,
+      reply: ctx.reply,
+      results: ctx.results.map(({ name, input, result }) => ({
+        name,
+        input: name === 'save_note_summary' ? { title: input.title } : input,
+        result,
+      })),
+    }),
     onError: () => {},
   });
   const calls: any[] = [];
-  let output = '';
+  let hasOutput = false;
   for await (const part of result.fullStream) {
+    if (part.type === 'raw') {
+      const chunk = part.rawValue as any;
+      if (chunk?.usage) receipt.raw = chunk.usage;
+      if (chunk?.id) receipt.providerId = chunk.id;
+    }
     if (part.type === 'error') throw part.error;
-    if (part.type === 'text-delta') output += part.text;
+    if (part.type === 'text-delta') hasOutput ||= !!part.text.trim();
     if (part.type === 'tool-call') {
       const name = part.toolName;
       if (!tools[name]) throw Error('tool');
@@ -79,6 +110,7 @@ export async function infer(ctx: any, query: boolean, timezone: string) {
     }
   }
   const usage = await result.usage;
+  if (!receipt.raw && usage.raw) receipt.raw = usage.raw;
   console.log(
     JSON.stringify({
       tools: calls.map((x) => x.name),
@@ -86,6 +118,6 @@ export async function infer(ctx: any, query: boolean, timezone: string) {
       tokens: usage.totalTokens,
     }),
   );
-  if (!calls.length && !output) throw Error('empty');
+  if (!calls.length && !hasOutput) throw Error('empty');
   return { calls, ms: Date.now() - start, tokens: usage.totalTokens };
 }
