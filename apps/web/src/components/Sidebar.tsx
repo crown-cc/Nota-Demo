@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import {
+  CalendarDays,
+  Sparkles,
   Bell,
   CheckSquare,
   Clock,
@@ -100,6 +102,8 @@ export function SidebarContent({
     { id: 'inbox', label: '全部便签', icon: Inbox },
     { id: 'todos', label: '待办管理', icon: CheckSquare, count: pendingTodoCount },
     { id: 'reminders', label: '提醒中心', icon: Clock, count: upcomingReminderCount },
+    { id: 'calendar', label: '日历', icon: CalendarDays },
+    { id: 'assistant', label: 'AI 助手', icon: Sparkles },
     { id: 'query', label: '历史问答', icon: Search },
     { id: 'settings', label: '设置与账户', icon: Settings },
   ];
@@ -303,6 +307,8 @@ export function Sidebar(props: SidebarProps) {
       { id: 'inbox', label: '全部便签', icon: Inbox },
       { id: 'todos', label: '待办管理', icon: CheckSquare },
       { id: 'reminders', label: '提醒中心', icon: Clock },
+      { id: 'calendar', label: '日历', icon: CalendarDays },
+      { id: 'assistant', label: 'AI 助手', icon: Sparkles },
       { id: 'query', label: '历史问答', icon: Search },
       { id: 'settings', label: '设置与账户', icon: Settings },
     ];

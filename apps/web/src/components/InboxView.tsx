@@ -1,3 +1,5 @@
+import { useBatch } from './Actions';
+import type { Run } from './CalendarView';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
@@ -38,6 +40,8 @@ import { NoteSourceMeta, NoteStatusLabel } from './StatusIndicator';
 export type InboxFilterTab = 'all' | 'processing' | 'waiting_input' | 'succeeded' | 'archived';
 
 interface InboxViewProps {
+  calendar: import('../types/nota').CalendarEntry[];
+  run: Run;
   user: UserAccount;
   quota: QuotaState;
   notes: NoteItem[];
@@ -68,6 +72,8 @@ const FILTER_LABELS: Record<InboxFilterTab, string> = {
 };
 
 export function InboxView({
+  calendar,
+  run,
   user,
   quota,
   notes,
@@ -159,13 +165,14 @@ export function InboxView({
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const hay =
-          `${n.title} ${n.summary || ''} ${n.transcript} ${n.rawText} ${n.tags.join(' ')}`.toLowerCase();
+          `${n.title} ${n.summary || ''} ${n.editedTranscript || n.transcript} ${n.rawText} ${n.tags.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
   }, [notes, filterTab, selectedTag, sourceFilter, searchQuery]);
 
+  const batch = useBatch(filteredNotes, 'notes', run);
   const groupedNotes = useMemo(() => {
     const groups: Record<'今天' | '昨天' | '更早', NoteItem[]> = {
       今天: [],
@@ -401,7 +408,7 @@ export function InboxView({
           <span className="font-mono-tabular">{filteredNotes.length} 条记录</span>
         </div>
 
-        {/* Spacious Flomo Note Feed */}
+        {batch.bar}
         {groupedNotes.length === 0 ? (
           <div className="py-20 text-center rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)]">
             <InboxIcon className="w-8 h-8 text-[var(--nota-text-muted)] mx-auto mb-3 opacity-50" />
@@ -427,7 +434,8 @@ export function InboxView({
                     const selected = selectedNoteId === note.id;
                     const noteTodos = todos.filter((t) => t.sourceNoteId === note.id);
                     const noteReminders = reminders.filter((r) => r.sourceNoteId === note.id);
-                    const actionCount = noteTodos.length + noteReminders.length;
+                    const events = calendar.filter((x) => x.sourceNoteId === note.id);
+                    const actionCount = events.length + noteTodos.length + noteReminders.length;
 
                     return (
                       <article
@@ -447,7 +455,7 @@ export function InboxView({
                             : 'border-transparent bg-[var(--nota-surface)] hover:border-[var(--nota-border-strong)]'
                         }`}
                       >
-                        {/* Top Timestamp & Status Row */}
+                        {batch.check(note)}
                         <div className="flex items-center justify-between gap-3 mb-2.5">
                           <div className="flex items-center gap-2 text-xs text-[var(--nota-caption)] min-w-0">
                             <span className="font-mono-tabular">
@@ -520,6 +528,7 @@ export function InboxView({
                                   <span>{formatDuration(note.audio.durationSec)}</span>
                                 </span>
                               )}
+                              {events.length > 0 && <span>{events.length} 项日程</span>}
                               {noteTodos.length > 0 && <span>已生成 {noteTodos.length} 项待办</span>}
                               {noteReminders.length > 0 && (
                                 <span className="inline-flex items-center gap-1">

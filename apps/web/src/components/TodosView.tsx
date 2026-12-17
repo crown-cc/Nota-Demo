@@ -1,3 +1,5 @@
+import { useBatch } from './Actions';
+import type { Run } from './CalendarView';
 import { Choice } from './Choice';
 import React, { useMemo, useState } from 'react';
 import { Bot, Calendar, Check, CheckSquare, Edit3, ExternalLink, Plus, Trash2 } from 'lucide-react';
@@ -13,6 +15,7 @@ import {
 type TodoTab = 'today' | 'upcoming' | 'all' | 'completed';
 
 interface TodosViewProps {
+  run: Run;
   todos: TodoItem[];
   timezone: string;
   onCreateTodo: (title: string, dueAt?: string) => void;
@@ -23,6 +26,7 @@ interface TodosViewProps {
 }
 
 export function TodosView({
+  run,
   todos,
   timezone,
   onCreateTodo,
@@ -100,6 +104,7 @@ export function TodosView({
     { id: 'completed', label: '已完成', count: counts.completed },
   ];
 
+  const batch = useBatch(filteredTodos, 'todos', run);
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[var(--nota-bg)]">
       <div className="max-w-[668px] mx-auto px-3 sm:px-6 pt-3 pb-24 md:pb-12">
@@ -173,6 +178,7 @@ export function TodosView({
         </form>
 
         {/* Clean High-Density Task List */}
+        {batch.bar}
         {filteredTodos.length === 0 ? (
           <div className="px-6 py-12 text-center rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)]">
             <CheckSquare className="w-8 h-8 text-[var(--nota-text-muted)] mx-auto mb-2.5 opacity-60" />
@@ -188,6 +194,7 @@ export function TodosView({
                   key={todo.id}
                   className="group px-4 py-3 flex items-start justify-between gap-3 hover:bg-[var(--nota-surface-sub)]/50 transition-colors"
                 >
+                  {batch.check(todo)}
                   <div className="flex items-start gap-3 flex-1 min-w-0">
                     <button
                       type="button"

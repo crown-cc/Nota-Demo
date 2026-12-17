@@ -9,6 +9,7 @@ type Draft = {
   blob?: Blob;
   audio?: AudioAsset;
   preview?: boolean;
+  queued?: boolean;
 };
 const database = new Promise<IDBDatabase>((resolve, reject) => {
   const open = indexedDB.open('nota-capture', 1);
@@ -54,7 +55,10 @@ export function useCapture(user: string, open: (id: string) => void) {
   }
   async function send(d: Draft) {
     try {
+      d.queued = true;
       await transact((s) => s.put(d));
+      if (!navigator.onLine) throw Error('offline');
+      if ((await request('user'))?.id !== user) throw Error('account changed');
       if (d.blob) await request('audio/' + d.key, d.blob);
       const id = await request(
         'create',
@@ -66,14 +70,26 @@ export function useCapture(user: string, open: (id: string) => void) {
       open(id);
     } catch {
       setFailed((rows) => [...rows.filter((x) => x.key !== d.key), d]);
-      setMessage('提交失败，请重试');
+      setMessage(navigator.onLine ? '提交失败，请重试' : '已离线保存，联网后提交');
     }
   }
   useEffect(() => {
-    if (user)
-      list()
-        .then(setFailed)
-        .catch(() => setMessage('浏览器本地存储不可用'));
+    if (!user) return;
+    let cancelled = false;
+    async function flush() {
+      const drafts = await list();
+      if (cancelled) return;
+      setFailed(drafts);
+      for (const draft of drafts)
+        if (!cancelled && draft.queued && !draft.preview && navigator.onLine) await send(draft);
+    }
+    const sync = () => flush().catch(() => setMessage('浏览器本地存储不可用'));
+    sync();
+    window.addEventListener('online', sync);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', sync);
+    };
   }, [user]);
   return {
     message,

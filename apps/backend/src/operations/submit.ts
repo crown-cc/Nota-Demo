@@ -60,6 +60,11 @@ export async function submit(
     if (action === 'ask')
       Object.assign(d, { question: str.parse(id), answer: '', citations: [], searchSteps: [] });
     if (action === 'create') {
+      if (id.assistant === true) d.assistant = true;
+      if (id.parentId) {
+        const parent = await get(m, u, 'notes', uuid.parse(id.parentId));
+        d.parentId = parent.id;
+      }
       const { source, audio } = captureSchema.parse(id);
       if (audio) {
         const [[file]] = await m.query(
@@ -84,7 +89,12 @@ export async function submit(
       });
     }
     if (value) d.editedTranscript = str.parse(value);
-    if (!j || !['failed', 'partial', 'blocked'].includes(j.state) || (value && value !== j.ctx.input)) {
+    if (
+      !j ||
+      (d.editedTranscript && d.editedTranscript !== j.ctx.input) ||
+      !['failed', 'partial', 'blocked'].includes(j.state) ||
+      (value && value !== j.ctx.input)
+    ) {
       [j] = await m.query('insert into jobs(u,key,hash,k,item) values($1,$2,$3,$4,$5) returning *', [
         u,
         key,
@@ -93,6 +103,30 @@ export async function submit(
         item,
       ]);
       d.agentTrace = [];
+      if (action === 'retry' && d.summary) {
+        j.ctx.reorganize = true;
+        delete d.answer;
+        delete d.citations;
+      }
+      j.ctx.assistant = d.assistant;
+      if (d.parentId) {
+        let parent = d.parentId;
+        const history = [];
+        while (parent && history.length < 5) {
+          const [row] = await m.query("select d from items where u=$1 and k='notes' and id=$2", [
+            u,
+            parent,
+          ]);
+          if (!row) break;
+          history.unshift({
+            input: row.d.editedTranscript || row.d.transcript,
+            summary: row.d.summary,
+            actions: row.d.agentTrace?.map((x) => x.resultSummary),
+          });
+          parent = row.d.parentId;
+        }
+        j.ctx.history = history;
+      }
     } else if (j.ctx.round >= (await m.query('select max_steps from ai_settings'))[0].max_steps)
       j.ctx.round = 0;
   }

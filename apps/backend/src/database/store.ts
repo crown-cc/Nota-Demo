@@ -15,7 +15,13 @@ export async function init() {
     await m.query(
       'create table if not exists migrations(version text primary key, installed timestamptz default now())',
     );
-    for (const version of ['001-initial', '002-integrity', '003-media-usage', '004-settings']) {
+    for (const version of [
+      '001-initial',
+      '002-integrity',
+      '003-media-usage',
+      '004-settings',
+      '005-push',
+    ]) {
       const rows = await m.query(
         'insert into migrations(version) values($1) on conflict do nothing returning version',
         [version],

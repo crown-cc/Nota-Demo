@@ -1,3 +1,4 @@
+import { pushKey, subscribe } from './push';
 import { Controller, Post, Get, Req, Res, UseGuards, HttpCode } from '@nestjs/common';
 import { db, day } from '../database/store';
 import { SessionGuard } from '../auth/session';
@@ -16,6 +17,9 @@ export class WorkspaceController {
   @Get(':k') async read(@Req() q, @Res() r) {
     const k = q.params.k,
       u = q.user.id;
+    if (k === 'pushEnabled')
+      return r.json(!!(await db.query('select 1 from push_devices where token=$1', [q.token])).length);
+    if (k === 'pushKey') return r.json(await pushKey());
     if (k === 'user') return r.json(q.user);
     if (k === 'quota') {
       const [row] = await db.query(
@@ -37,6 +41,7 @@ export class WorkspaceController {
     );
   }
   @Post(':action') @HttpCode(200) async mutate(@Req() q, @Res() r) {
+    if (q.params.action === 'subscribe') return r.json(await subscribe(q.token, q.body[0]));
     r.json(await command(q.user, q.params.action, q.body, q.headers['idempotency-key']));
   }
 }

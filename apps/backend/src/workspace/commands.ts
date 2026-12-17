@@ -1,3 +1,4 @@
+import { changeEvent, createEvent, repeat, updateAlarm } from './schedule';
 import { submit } from '../operations/submit';
 import { ConflictException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -15,6 +16,37 @@ export function command(user: UserAccount, action: string, args: any[], key: str
     const [id, value] = args;
     const createdAt = now();
     if (!Array.isArray(args)) throw new ConflictException();
+    if (action === 'simulatePlan') {
+      const plan = z.enum(['free', 'pro']).parse(id);
+      if (value !== true) throw new ConflictException();
+      await m.query('update accounts set profile=profile||$2::jsonb where id=$1', [u, { plan }]);
+      await m.query("insert into events(u,k,item,body) values($1,'user',$1,'{}')", [u]);
+      return true;
+    }
+    if (action === 'createEvent') return createEvent(m, u, user.timezone, id);
+    if (action === 'updateEvent') return changeEvent(m, u, uuid.parse(id), value);
+    if (action === 'batch') {
+      const mode = z.enum(['complete', 'deleteTodos', 'archive', 'unarchive', 'deleteNotes']).parse(id);
+      const kind = ['complete', 'deleteTodos'].includes(mode) ? 'todos' : 'notes';
+      for (const item of new Set(z.array(uuid).min(1).max(500).parse(value))) {
+        const row = await get(m, u, kind, item);
+        if (mode.startsWith('delete')) {
+          if (['processing', 'queued', 'waiting_input', 'transcribing'].includes(row.status))
+            throw new ConflictException();
+          if (row.audio)
+            await m.query("update audio_files set status='deleted' where u=$1 and note=$2", [u, item]);
+          await m.query('delete from items where u=$1 and k=$2 and id=$3', [u, kind, item]);
+          await m.query("insert into events(u,k,item,body) values($1,$2,$3,'{}')", [u, kind, item]);
+        } else {
+          if (mode === 'complete') {
+            row.status = 'completed';
+            row.completedAt ??= createdAt;
+          } else row.archived = mode === 'archive';
+          await put(m, u, kind, row);
+        }
+      }
+      return true;
+    }
     if (action === 'updateUserSettings') {
       const profile = z.object({ name: str.optional(), timezone: str.optional() }).parse(id);
       new Intl.DateTimeFormat('zh', { timeZone: profile.timezone });
@@ -31,7 +63,11 @@ export function command(user: UserAccount, action: string, args: any[], key: str
         timezone: user.timezone,
         ...(todo
           ? { status: 'pending', dueAt: value ? date.parse(value) : undefined }
-          : { status: 'upcoming', remindAt: date.parse(value) }),
+          : {
+              status: 'upcoming',
+              remindAt: date.parse(value),
+              repeat: repeat.parse(args[2] ?? 'none'),
+            }),
       });
       return true;
     }
@@ -44,7 +80,8 @@ export function command(user: UserAccount, action: string, args: any[], key: str
       return true;
     }
     if (['create', 'ask', 'retry', 'reply', 'stop'].includes(action)) {
-      return submit(m, user, action, args, key);
+      const [account] = await m.query('select profile from accounts where id=$1', [u]);
+      return submit(m, { ...user, plan: account.profile.plan }, action, args, key);
     }
     const k = action.includes('Todo')
       ? 'todos'
@@ -82,6 +119,12 @@ export function command(user: UserAccount, action: string, args: any[], key: str
           });
         break;
       }
+      case 'editSummary':
+        if (['queued', 'processing', 'waiting_input', 'transcribing'].includes(d.status))
+          throw new ConflictException();
+        d.summary = str.parse(value);
+        d.updatedAt = createdAt;
+        break;
       case 'editNote':
         if (['queued', 'processing', 'waiting_input', 'transcribing'].includes(d.status))
           throw new ConflictException();
@@ -105,15 +148,7 @@ export function command(user: UserAccount, action: string, args: any[], key: str
         );
         break;
       case 'updateReminder':
-        if (d.status === 'triggered') throw new ConflictException();
-        Object.assign(
-          d,
-          z
-            .object({ title: str, remindAt: date, status: z.enum(['cancelled', 'upcoming']) })
-            .partial()
-            .parse(value),
-        );
-        break;
+        return updateAlarm(m, u, d, value);
       case 'markNotificationRead':
         d.readAt = createdAt;
         break;

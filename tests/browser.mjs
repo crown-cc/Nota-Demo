@@ -30,7 +30,7 @@ try {
     await expect(p.getByText(/次模型请求/)).toBeVisible();
     await p.goto('http://localhost:3000/?page=settings');
     await p.getByText('30 天', { exact: true }).click();
-    await expect(p.getByText(/累计 · 1 次操作/)).toBeVisible();
+    await expect(p.getByText('累计', { exact: true }).locator('..')).toContainText('1 次');
     console.log(width, 'Agent and usage passed');
     await p.close();
   }

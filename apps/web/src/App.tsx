@@ -1,3 +1,5 @@
+import { CalendarView } from './components/CalendarView';
+import { Assistant } from './components/Actions';
 import { useCapture } from './services/drafts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
@@ -67,7 +69,8 @@ export default function App() {
 
   const { workspace, run, loading, failed } = useResources((msg) => pushToast(msg, 'error'));
   const capture = useCapture(workspace?.user?.id, (id) => setParams({ page: 'inbox', note: id }));
-  if (failed) return <button onClick={() => location.reload()}>连接失败，重新加载</button>;
+  if (failed && !workspace?.notes)
+    return <button onClick={() => location.reload()}>连接失败，重新加载</button>;
   if (loading) return <div className="p-8">正在加载…</div>;
   const accounts = [];
   const handleSignIn = () => location.reload();
@@ -98,19 +101,23 @@ export default function App() {
   const unreadNotificationCount = workspace.notifications.filter((n) => !n.readAt).length;
 
   const mobilePageTitle =
-    activeNav === 'inbox'
-      ? activeNote
-        ? activeNote.title
-        : selectedTag
-          ? `#${selectedTag}`
-          : '全部便签'
-      : activeNav === 'todos'
-        ? '待办管理'
-        : activeNav === 'reminders'
-          ? '提醒中心'
-          : activeNav === 'query'
-            ? '历史问答'
-            : '设置与账户';
+    activeNav === 'calendar'
+      ? '日历'
+      : activeNav === 'assistant'
+        ? 'AI 助手'
+        : activeNav === 'inbox'
+          ? activeNote
+            ? activeNote.title
+            : selectedTag
+              ? `#${selectedTag}`
+              : '全部便签'
+          : activeNav === 'todos'
+            ? '待办管理'
+            : activeNav === 'reminders'
+              ? '提醒中心'
+              : activeNav === 'query'
+                ? '历史问答'
+                : '设置与账户';
 
   return (
     <div
@@ -187,6 +194,8 @@ export default function App() {
             {/* Centered Spacious Feed */}
             <div className={`flex-1 min-w-0 h-full min-h-0 ${activeNote ? 'hidden md:block' : 'block'}`}>
               <InboxView
+                calendar={workspace.calendar}
+                run={run}
                 user={workspace.user}
                 quota={workspace.quota}
                 notes={workspace.notes}
@@ -216,6 +225,10 @@ export default function App() {
                 />
                 <div className="w-full md:w-[500px] xl:w-[490px] md:fixed xl:static md:right-0 md:top-0 md:bottom-0 z-30 shrink-0 border-l border-[var(--nota-border)] h-full min-h-0 animate-slide-in-right">
                   <NoteDetailView
+                    key={activeNote.id}
+                    run={run}
+                    data={workspace}
+                    open={handleJumpToNote}
                     onEditNote={(id, value) => run('editNote', id, value)}
                     note={activeNote}
                     timezone={workspace.user.timezone}
@@ -253,8 +266,19 @@ export default function App() {
           </div>
         )}
 
+        {activeNav === 'calendar' && (
+          <CalendarView run={run} data={workspace} go={(page) => setParams({ page })} />
+        )}
+        {activeNav === 'assistant' && (
+          <div className="flex-1 overflow-auto">
+            <div className="max-w-2xl mx-auto p-4 space-y-4">
+              <Assistant run={run} notes={workspace.notes} open={handleJumpToNote} />
+            </div>
+          </div>
+        )}
         {activeNav === 'todos' && (
           <TodosView
+            run={run}
             todos={workspace.todos}
             timezone={workspace.user.timezone}
             onCreateTodo={(title, dueAt) => run('createManualTodo', title, dueAt)}
@@ -267,7 +291,7 @@ export default function App() {
 
         {activeNav === 'reminders' && (
           <RemindersView
-            onCreate={(title, time) => run('createReminder', title, time)}
+            onCreate={(title, time, repeat) => run('createReminder', title, time, repeat)}
             reminders={workspace.reminders}
             notifications={workspace.notifications}
             timezone={workspace.user.timezone}
@@ -289,6 +313,7 @@ export default function App() {
 
         {activeNav === 'settings' && (
           <SettingsView
+            run={run}
             user={workspace.user}
             accounts={accounts}
             quota={workspace.quota}

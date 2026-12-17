@@ -1,3 +1,5 @@
+import { Plan, PushSettings } from './Actions';
+import type { Run } from './CalendarView';
 import { Choice } from './Choice';
 import { Usage } from './Usage';
 import {
@@ -15,6 +17,7 @@ import {
 import { QuotaState, ThemeMode, UserAccount } from '../types/nota';
 
 interface SettingsViewProps {
+  run: Run;
   user: UserAccount;
   accounts: UserAccount[];
   quota: QuotaState;
@@ -34,6 +37,7 @@ const TIMEZONE_OPTIONS = [
 ];
 
 export function SettingsView({
+  run,
   user,
   accounts,
   quota,
@@ -74,7 +78,9 @@ export function SettingsView({
               style={{ width: (quota.isUnlimited ? 100 : 100 - pct) + '%' }}
             />
           </div>
+          <Plan pro={quota.isUnlimited} run={run} />
         </section>
+        <PushSettings uid={user.id} />{' '}
         <section className="preferences">
           <label>
             <UserRound />
@@ -139,9 +145,11 @@ export function SettingsView({
               </div>
               <div className="text-right whitespace-nowrap shrink-0">
                 <div className="text-lg font-mono-tabular font-semibold text-[var(--nota-text)]">
-                  {usedTotal} / {quota.limit}
+                  {quota.isUnlimited ? '不限次数' : usedTotal + ' / ' + quota.limit}
                 </div>
-                <div className="text-[11px] text-[var(--nota-text-muted)]">今日剩余 {remaining} 次</div>
+                <div className="text-[11px] text-[var(--nota-text-muted)]">
+                  {quota.isUnlimited ? '模拟订阅中' : '今日剩余 ' + remaining + ' 次'}
+                </div>
               </div>
             </div>
 
@@ -154,7 +162,7 @@ export function SettingsView({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
               <div className="p-3 rounded-lg bg-[var(--nota-surface-sub)]">
-                <div className="text-[var(--nota-text-muted)] mb-0.5">已提交消耗</div>
+                <div className="text-[var(--nota-text-muted)] mb-0.5">Free 已提交消耗</div>
                 <div className="font-mono-tabular font-semibold text-[var(--nota-text)]">
                   {quota.used} 次
                 </div>
@@ -172,7 +180,7 @@ export function SettingsView({
             </div>
 
             <p className="text-xs text-[var(--nota-text-muted)] leading-relaxed">
-              说明：发起 AI 便签整理或历史问答计 1
+              Free 方案发起 AI 便签整理、助手对话或历史问答计 1
               次额度；查看、编辑、完成待办与接收提醒不计次。若任务未产生有效结果而失败，系统自动释放预占额度。
             </p>
           </div>
@@ -183,7 +191,7 @@ export function SettingsView({
               <div>
                 <div className="text-sm font-semibold text-[var(--nota-text)]">Nota Pro 权益对比</div>
                 <div className="text-xs text-[var(--nota-text-muted)] mt-0.5">
-                  适合高频语音记录与深度历史检索用户（当前版本仅展示权益规划，未开通在线支付）
+                  适合高频语音记录与深度历史检索用户（仅模拟订阅，不产生费用）
                 </div>
               </div>
               <div className="text-base font-mono-tabular font-semibold text-[var(--nota-text)] whitespace-nowrap">
@@ -193,7 +201,7 @@ export function SettingsView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 text-xs">
               <div className="space-y-2">
-                <div className="font-semibold text-[var(--nota-text)]">Free（当前使用）</div>
+                <div className="font-semibold text-[var(--nota-text)]">Free</div>
                 <ul className="space-y-1.5 text-[var(--nota-text-secondary)]">
                   <li className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-[var(--nota-text-muted)]" />
@@ -219,11 +227,11 @@ export function SettingsView({
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-[var(--nota-accent)]" />
-                    <span>优先队列与超长会议录音分段摘要</span>
+                    <span>模拟订阅可随时取消</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-[var(--nota-accent)]" />
-                    <span>预留硬件设备联动与外部日历同步</span>
+                    <span>恢复 Free 后保留历史数据</span>
                   </li>
                 </ul>
               </div>

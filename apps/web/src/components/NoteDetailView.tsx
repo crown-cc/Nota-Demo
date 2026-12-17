@@ -1,3 +1,5 @@
+import { Assistant } from './Actions';
+import type { Run } from './CalendarView';
 import { OperationUsage } from './Usage';
 import { useEffect, useState } from 'react';
 import {
@@ -23,6 +25,9 @@ import { AudioPlayer } from './AudioPlayer';
 import { NoteSourceMeta, NoteStatusLabel } from './StatusIndicator';
 
 interface NoteDetailViewProps {
+  data: import('../types/nota').WorkspaceResources;
+  open: (id: string) => void;
+  run: Run;
   note: NoteItem | null;
   timezone: string;
   todos: TodoItem[];
@@ -43,6 +48,9 @@ interface NoteDetailViewProps {
 }
 
 export function NoteDetailView({
+  run,
+  data,
+  open,
   note,
   timezone,
   todos,
@@ -61,6 +69,7 @@ export function NoteDetailView({
   onAcceptSuggestion,
   onDismissSuggestion,
 }: NoteDetailViewProps) {
+  const [summary, setSummary] = useState<string | null>(null);
   const [clarifyInput, setClarifyInput] = useState('');
   const [editingTranscript, setEditingTranscript] = useState(false);
   const [transcriptDraft, setTranscriptDraft] = useState('');
@@ -80,6 +89,8 @@ export function NoteDetailView({
   if (!note) return null;
 
   const isRunning = ['queued', 'transcribing', 'processing'].includes(note.status);
+  const linkedEvents = data.calendar.filter((x) => x.sourceNoteId === note.id);
+  const changes = note.agentTrace.filter((s) => s.toolName === 'change_item');
   const linkedTodos = todos.filter((t) => t.sourceNoteId === note.id);
   const linkedReminders = reminders.filter((r) => r.sourceNoteId === note.id);
   const pendingSuggestions = note.suggestions.filter((s) => s.status === 'pending');
@@ -302,6 +313,41 @@ export function NoteDetailView({
         {/* AI Summary & Key Points */}
         <section className="space-y-2.5">
           <h2 className="text-xs font-semibold text-[var(--nota-text-muted)]">AI 摘要与重点</h2>
+          {!isRunning && note.status !== 'waiting_input' && summary === null && (
+            <button
+              className="text-xs text-[var(--nota-accent)]"
+              onClick={() => setSummary(note.summary || '')}
+            >
+              编辑摘要
+            </button>
+          )}
+          {summary !== null && (
+            <form
+              className="nota-form"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (await run('editSummary', note.id, summary)) setSummary(null);
+              }}
+            >
+              <textarea required value={summary} onChange={(e) => setSummary(e.target.value)} />
+              <div className="flex gap-3">
+                <button className="nota-action">保存摘要</button>
+                <button type="button" onClick={() => setSummary(null)}>
+                  取消
+                </button>
+              </div>
+            </form>
+          )}
+          {note.parentId && (
+            <button className="text-xs" onClick={() => open(note.parentId!)}>
+              回到上一条对话
+            </button>
+          )}
+          {note.citations?.map((q, i) => (
+            <button className="block text-xs text-left" key={i} onClick={() => open(q.noteId)}>
+              引用 · {q.excerpt}
+            </button>
+          ))}
           {isRunning && !note.summary ? (
             <div className="p-4 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] space-y-2.5 animate-pulse">
               <div className="h-4 bg-[var(--nota-surface-sub)] rounded w-3/4" />
@@ -338,16 +384,35 @@ export function NoteDetailView({
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold text-[var(--nota-text-muted)]">已实际执行的操作</h2>
             <span className="text-[11px] text-[var(--nota-text-muted)]">
-              {linkedTodos.length + linkedReminders.length} 项
+              {linkedTodos.length + linkedReminders.length + linkedEvents.length + changes.length} 项
             </span>
           </div>
 
-          {linkedTodos.length === 0 && linkedReminders.length === 0 ? (
+          {linkedTodos.length + linkedReminders.length + linkedEvents.length + changes.length === 0 ? (
             <div className="p-4 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] text-xs text-[var(--nota-text-muted)]">
-              {isRunning ? '正在整理，执行后会显示在这里。' : '此便签未触发待办或提醒创建。'}
+              {isRunning ? '正在整理，执行后会显示在这里。' : '此便签没有执行事项变更。'}
             </div>
           ) : (
             <div className="rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] divide-y divide-[var(--nota-border)]">
+              {linkedEvents.map((x) => (
+                <a
+                  className="block p-4 text-sm text-[var(--nota-accent)]"
+                  href={
+                    '/?page=calendar&date=' +
+                    new Date(x.startAt).toLocaleDateString('sv-SE', { timeZone: data.user.timezone })
+                  }
+                  key={x.id}
+                >
+                  日程 · {x.title} ·{' '}
+                  {new Date(x.startAt).toLocaleString('zh-CN', { timeZone: data.user.timezone })}
+                  {x.status === 'cancelled' ? ' · 已取消' : ''}
+                </a>
+              ))}
+              {changes.map((step) => (
+                <p key={step.id} className="p-4 text-sm">
+                  {step.resultSummary}
+                </p>
+              ))}
               {linkedTodos.map((todo) => (
                 <div key={todo.id} className="px-4 py-3 flex items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
@@ -572,6 +637,9 @@ export function NoteDetailView({
 
         {/* Agent Trace Timeline */}
         <section className="space-y-2.5">
+          {!isRunning && note.status !== 'waiting_input' && (
+            <Assistant notes={data.notes} parent={note} open={open} run={run} />
+          )}
           <h2 className="text-xs font-semibold text-[var(--nota-text-muted)]">Agent 执行轨迹</h2>
           {note.agentTrace.length === 0 ? (
             <div className="p-4 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] text-xs text-[var(--nota-text-muted)]">

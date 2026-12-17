@@ -408,3 +408,45 @@
     padding: 12px;
   }
 }
+
+.nota-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--nota-cta);
+  color: var(--nota-cta-fg);
+  border-radius: 9px;
+  padding: 8px 13px;
+  font-size: 13px;
+}
+.nota-action:disabled {
+  opacity: 0.5;
+}
+.nota-form {
+  display: grid;
+  gap: 14px;
+  background: var(--nota-surface);
+  border-radius: 14px;
+  padding: 18px;
+  font-size: 14px;
+}
+.nota-form :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--nota-bg);
+  color: var(--nota-text);
+}
+.nota-modal {
+  margin: auto;
+  width: min(420px, 92vw);
+  background: var(--nota-surface);
+  color: var(--nota-text);
+  border-radius: 16px;
+}
+.nota-modal::backdrop {
+  background: #1116;
+}

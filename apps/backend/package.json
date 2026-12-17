@@ -7,13 +7,15 @@
     "ai": "^6.0.349",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "luxon": "^3.7.2",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "shared": "workspace:*",
     "typeorm": "~0.3.31",
     "undici": "^7.30.5",
-    "zod": "^4.6.7",
-    "shared": "workspace:*"
+    "web-push": "^4.0.0",
+    "zod": "^4.6.7"
   },
   "name": "backend",
   "scripts": {
@@ -23,6 +25,8 @@
     "migrations"
   ],
   "devDependencies": {
+    "@types/luxon": "^3.7.6",
+    "@types/web-push": "^3.6.4",
     "tsx": "^4.23.16"
   }
 }

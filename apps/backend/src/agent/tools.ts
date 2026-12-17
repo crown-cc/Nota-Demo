@@ -1,5 +1,7 @@
+import { createEvent, changeEvent, updateAlarm } from '../workspace/schedule';
+
 import type { Job } from '../operations/lease';
-import { put, hash } from '../database/store';
+import { get, put, hash } from '../database/store';
 import { finish } from '../operations/quota';
 import { randomUUID } from 'node:crypto';
 import { EntityManager } from 'typeorm';
@@ -13,9 +15,11 @@ export async function executeTool(m: EntityManager, j: Job, d: any, call: any) {
   let waiting = false;
   if (name === 'save_note_summary') {
     Object.assign(d, p, {
+      ...(d.answer ? { summary: d.answer } : {}),
       suggestions: (p.suggestions || []).map((s) => ({ ...s, id: randomUUID(), status: 'pending' })),
     });
     c.summary = true;
+    if (c.reorganize) c.done = true;
     c.effect = true;
   }
   if (name === 'create_todo' || name === 'create_reminder') {
@@ -39,6 +43,78 @@ export async function executeTool(m: EntityManager, j: Job, d: any, call: any) {
         createdAt: timestamp,
       });
     else result = '已存在';
+    c.effect = true;
+  }
+  if (name === 'create_event') {
+    const action = hash(j.id + name + JSON.stringify(p));
+    const [existing] = await m.query(
+      "select id from items where u=$1 and k='calendar' and d->>'sourceActionId'=$2",
+      [j.u, action],
+    );
+    if (!existing)
+      await createEvent(m, j.u, j.tz, p, {
+        sourceNoteId: d.id,
+        sourceNoteTitle: d.title,
+        sourceActionId: action,
+      });
+    result = p.title + ' · ' + p.startAt + (p.remindAt ? ' · 已关联提醒' : '');
+    c.effect = true;
+  }
+  if (name === 'find_items') {
+    result = await m.query(
+      `select k,d->>'id' id,d->>'title' title,coalesce(d->>'startAt',d->>'dueAt',d->>'remindAt') time,d->>'eventId' event,d->>'repeat' repeat from items where u=$1 and k in ('todos','calendar','reminders') and d->>'status' in ('scheduled','upcoming','pending') and position(lower($2) in lower(d->>'title'))>0 order by created desc limit 40`,
+      [j.u, p.keyword],
+    );
+  }
+  if (name === 'change_item') {
+    const found = c.results
+      .filter((x) => x.name === 'find_items')
+      .reverse()
+      .flatMap((x) => x.result)
+      .find((x) => x.id === p.id);
+    if (!found) throw Error('missing lookup');
+    if (found.event && c.results.some((x) => x.name === 'change_item' && x.input.id === found.event)) {
+      c.results.push({ id, name, input: p, result: '关联提醒已随日程同步，无需重复执行' });
+      return { again: true };
+    }
+    const row = await get(m, j.u, found.k, p.id);
+    if (
+      row.title !== found.title ||
+      (row.startAt || row.dueAt || row.remindAt || null) !== found.time ||
+      !['scheduled', 'pending', 'upcoming'].includes(row.status)
+    )
+      throw Error('stale item');
+    const cancel = p.action === 'cancel';
+    if (p.action === 'complete' && found.k !== 'todos') throw Error('invalid action');
+    const title = p.title ? { title: p.title } : {};
+    if (found.k === 'calendar')
+      await changeEvent(
+        m,
+        j.u,
+        row.id,
+        cancel ? { status: 'cancelled' } : { ...title, startAt: p.time },
+      );
+    else if (found.k === 'reminders')
+      await updateAlarm(
+        m,
+        j.u,
+        row,
+        cancel ? { status: 'cancelled' } : { ...title, remindAt: p.time, repeat: p.repeat },
+      );
+    else if (cancel) {
+      await m.query("delete from items where u=$1 and k='todos' and id=$2", [j.u, row.id]);
+      await m.query("insert into events(u,k,item,body) values($1,'todos',$2,'{}')", [j.u, row.id]);
+    } else
+      await put(m, j.u, 'todos', {
+        ...row,
+        ...title,
+        dueAt: p.time || row.dueAt,
+        ...(p.action === 'complete' ? { status: 'completed', completedAt: timestamp } : {}),
+      });
+    result =
+      (cancel ? '已取消' : p.action === 'complete' ? '已完成' : '已修改') +
+      (p.title || row.title) +
+      (p.time ? ' · ' + p.time : '');
     c.effect = true;
   }
   if (name === 'ask_user') {
@@ -72,7 +148,13 @@ export async function executeTool(m: EntityManager, j: Job, d: any, call: any) {
         : [];
     });
     d.answer = d.citations.length ? p.answer : '未找到可靠的原文依据。';
-    c.effect = c.done = true;
+    c.effect = true;
+    c.done = true;
+    if (!query) {
+      d.summary = d.answer;
+      c.summary = true;
+      d.title = d.rawText.slice(0, 50);
+    }
   }
   c.results.push({ id, name, input: p, result });
   if (!query)
@@ -82,6 +164,10 @@ export async function executeTool(m: EntityManager, j: Job, d: any, call: any) {
       stage: 'tool_call',
       toolName: name,
       label: {
+        create_event: '创建日程',
+        find_items: '查询事项',
+        change_item: '变更事项',
+        answer: '回答问题',
         save_note_summary: '保存摘要',
         create_todo: '创建待办',
         create_reminder: '设置提醒',

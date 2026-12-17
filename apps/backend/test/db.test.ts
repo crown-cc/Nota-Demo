@@ -420,3 +420,67 @@ test('mock provider streams through real worker, duplicate events and one text r
   await command(user, 'deleteNote', [item], randomUUID());
   await storage.cleanup();
 }, 15000);
+
+test('calendar shifts and cancels only its linked alarm under the same owner', async () => {
+  const u = await account(),
+    other = await account();
+  const id = await command(
+    u,
+    'createEvent',
+    [{ title: '评审', startAt: '2031-05-04T15:00:00+08:00', remindAt: '2031-05-03T15:00:00+08:00' }],
+    '',
+  );
+  const alarm = async () =>
+    (await db.query("select d from items where u=$1 and k='reminders'", [u.id]))[0].d;
+  await expect(command(other, 'updateEvent', [id, { status: 'cancelled' }], '')).rejects.toThrow();
+  await command(u, 'updateEvent', [id, { startAt: '2031-05-04T16:00:00+08:00' }], '');
+  expect((await alarm()).remindAt).toBe('2031-05-03T08:00:00.000Z');
+  await command(u, 'updateEvent', [id, { status: 'cancelled' }], '');
+  expect((await alarm()).status).toBe('cancelled');
+});
+test('simulated pro requires confirmation and preserves the Free bucket', async () => {
+  const u = await account();
+  await expect(command(u, 'simulatePlan', ['pro'], '')).rejects.toThrow();
+  await command(u, 'create', note, randomUUID());
+  await command(u, 'simulatePlan', ['pro', true], '');
+  for (let i = 0; i < 11; i++) await command(u, 'create', note, randomUUID());
+  expect(await db.query("select id from jobs where u=$1 and billing='committed'", [u.id])).toHaveLength(
+    11,
+  );
+  await command(u, 'simulatePlan', ['free', true], '');
+  await command(u, 'create', note, randomUUID());
+  expect((await db.query('select used from buckets where u=$1', [u.id]))[0].used).toBe(2);
+  await db.query("update jobs set state='blocked' where u=$1", [u.id]);
+});
+test('batch failure rolls back earlier changes', async () => {
+  const u = await account();
+  await command(u, 'createManualTodo', ['报价'], '');
+  const read = async () =>
+    (await db.query("select d from items where u=$1 and k='todos'", [u.id]))[0]?.d;
+  const id = (await read()).id;
+  await expect(command(u, 'batch', ['complete', [id, randomUUID()]], '')).rejects.toThrow();
+  expect((await read()).status).toBe('pending');
+  await command(u, 'batch', ['complete', [id]], '');
+  expect((await read()).status).toBe('completed');
+  await command(u, 'batch', ['deleteTodos', [id]], '');
+  expect(await read()).toBeUndefined();
+});
+test('recurrence preserves month end and wall time over daylight savings', async () => {
+  const { advance } = await import('../src/workspace/reminders');
+  const monthly = {
+    repeat: 'monthly',
+    timezone: 'Asia/Shanghai',
+    remindAt: '2027-01-31T10:00:00+08:00',
+  };
+  advance(monthly, Date.parse(monthly.remindAt));
+  expect(monthly.remindAt).toBe('2027-02-28T02:00:00.000Z');
+  advance(monthly, Date.parse(monthly.remindAt));
+  expect(monthly.remindAt).toBe('2027-03-31T02:00:00.000Z');
+  const daily = {
+    repeat: 'daily',
+    timezone: 'America/Los_Angeles',
+    remindAt: '2027-03-13T10:00:00-08:00',
+  };
+  advance(daily, Date.parse(daily.remindAt));
+  expect(daily.remindAt).toBe('2027-03-14T17:00:00.000Z');
+});

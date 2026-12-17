@@ -3,17 +3,23 @@ import { Bell, Calendar, CheckCircle2, Clock, ExternalLink, Sparkles, XCircle } 
 import { NotificationItem, ReminderItem, ReminderStatus } from '../types/nota';
 import { formatDateFull } from '../utils/date';
 
+const repeats = { none: '不重复', daily: '每天', weekly: '每周', monthly: '每月' };
+const options = Object.entries(repeats).map(([key, label]) => (
+  <option key={key} value={key}>
+    {label}
+  </option>
+));
 interface RemindersViewProps {
   reminders: ReminderItem[];
   notifications: NotificationItem[];
   timezone: string;
   onUpdateReminder: (
     reminderId: string,
-    patch: Partial<Pick<ReminderItem, 'title' | 'remindAt' | 'status'>>,
+    patch: Partial<Pick<ReminderItem, 'title' | 'remindAt' | 'status' | 'repeat'>>,
   ) => void;
   onJumpToNote: (noteId: string) => void;
   onMarkNotificationRead: (notificationId: string) => void;
-  onCreate: (title: string, time: string) => void;
+  onCreate: (title: string, time: string, repeat: string) => void;
 }
 
 export function RemindersView({
@@ -28,6 +34,7 @@ export function RemindersView({
   const [creating, setCreating] = useState(false);
   const [tab, setTab] = useState<ReminderStatus>('upcoming');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [repeat, setRepeat] = useState<ReminderItem['repeat']>('none');
   const [editTime, setEditTime] = useState('');
   const [editTitle, setEditTitle] = useState('');
 
@@ -49,6 +56,7 @@ export function RemindersView({
   ];
 
   const startEdit = (rem: ReminderItem) => {
+    setRepeat(rem.repeat || 'none');
     setEditingId(rem.id);
     setEditTitle(rem.title);
     const d = new Date(rem.remindAt);
@@ -83,7 +91,7 @@ export function RemindersView({
               const f = new FormData(e.currentTarget);
               const title = String(f.get('title')).trim();
               if (!title) return;
-              onCreate(title, new Date(String(f.get('time'))).toISOString());
+              onCreate(title, new Date(String(f.get('time'))).toISOString(), String(f.get('repeat')));
               setCreating(false);
               setTab('upcoming');
             }}
@@ -106,6 +114,13 @@ export function RemindersView({
                 className="block w-full mt-2 p-2 rounded-lg bg-[var(--nota-bg)]"
               />
             </label>
+            <select
+              name="repeat"
+              aria-label="重复频率"
+              className="w-full rounded-lg p-2 bg-[var(--nota-bg)]"
+            >
+              {options}
+            </select>
             <button className="w-full rounded-lg p-2 bg-[var(--nota-cta)] text-[var(--nota-cta-fg)]">
               创建提醒
             </button>
@@ -173,11 +188,19 @@ export function RemindersView({
                               onChange={(e) => setEditTime(e.target.value)}
                               className="px-2 py-1 text-xs font-mono-tabular rounded border border-[var(--nota-border)] bg-[var(--nota-bg)] text-[var(--nota-text)]"
                             />
+                            <select
+                              aria-label="修改重复频率"
+                              value={repeat}
+                              onChange={(e) => setRepeat(e.target.value as ReminderItem['repeat'])}
+                            >
+                              {options}
+                            </select>
                             <button
                               type="button"
                               onClick={() => {
                                 if (editTitle.trim() && editTime) {
                                   onUpdateReminder(rem.id, {
+                                    repeat,
                                     title: editTitle.trim(),
                                     remindAt: new Date(editTime).toISOString(),
                                   });
@@ -206,7 +229,9 @@ export function RemindersView({
                                 : 'text-[var(--nota-text)]'
                             }`}
                           >
-                            {rem.title}
+                            {rem.title}{' '}
+                            {rem.repeat && rem.repeat !== 'none' && ' · ' + repeats[rem.repeat]}{' '}
+                            {rem.eventId && ' · 关联日程'}
                           </div>
 
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--nota-text-muted)]">

@@ -1,4 +1,5 @@
-export type NavSection = 'inbox' | 'todos' | 'reminders' | 'query' | 'settings';
+export type NavSection =
+  'assistant' | 'calendar' | 'inbox' | 'todos' | 'reminders' | 'query' | 'settings';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -8,7 +9,14 @@ export type NoteStatus =
   'queued' | 'transcribing' | 'processing' | 'waiting_input' | 'succeeded' | 'partial' | 'failed';
 
 export type AgentToolName =
-  'save_note_summary' | 'create_todo' | 'create_reminder' | 'search_notes' | 'ask_user';
+  | 'create_event'
+  | 'find_items'
+  | 'change_item'
+  | 'save_note_summary'
+  | 'create_todo'
+  | 'create_reminder'
+  | 'search_notes'
+  | 'ask_user';
 
 export interface AgentStep {
   id: string;
@@ -48,6 +56,9 @@ export interface ClarificationPrompt {
 }
 
 export interface NoteItem {
+  assistant?: boolean;
+  citations?: HistoryQueryCitation[];
+  parentId?: string;
   asrPreview?: string;
   sentences?: { text: string; begin_time: number; speaker_id?: number }[];
   id: string;
@@ -90,7 +101,17 @@ export interface TodoItem {
 
 export type ReminderStatus = 'upcoming' | 'triggered' | 'cancelled';
 
+export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly';
+export interface CalendarEntry {
+  id: string;
+  title: string;
+  startAt: string;
+  status: 'scheduled' | 'cancelled';
+  sourceNoteId?: string;
+}
 export interface ReminderItem {
+  eventId?: string;
+  repeat?: Repeat;
   id: string;
   userId: string;
   title: string;
@@ -176,6 +197,7 @@ export interface OperationEvent {
 export interface WorkspaceResources {
   user: UserAccount;
   quota: QuotaState;
+  calendar: CalendarEntry[];
   notes: NoteItem[];
   todos: TodoItem[];
   reminders: ReminderItem[];

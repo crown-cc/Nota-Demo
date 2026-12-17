@@ -69,7 +69,18 @@ export async function work() {
         const c = j.ctx;
 
         c.round = (c.round || 0) + 1;
-        c.pending = response.calls;
+        // A calendar mutation already moves or cancels its linked alarms.
+        const relations = new Map(
+          c.results
+            .filter((r) => r.name === 'find_items')
+            .flatMap((r) => r.result.map((x) => [x.id, x.event])),
+        );
+        const changed = new Set(
+          response.calls.filter((r) => r.name === 'change_item').map((r) => r.input.id),
+        );
+        c.pending = response.calls.filter(
+          (r) => r.name !== 'change_item' || !changed.has(relations.get(r.input.id)),
+        );
         if (!response.calls.length) {
           if (!c.summary || query) throw Error('incomplete');
           c.done = true;
