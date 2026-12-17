@@ -1,0 +1,6 @@
+{
+  "name": "Nota — AI 语音便签与行动助手",
+  "description": "以记录、整理、行动为核心的个人 AI 语音便签与行动助手工作台，支持动态录音、结构化摘要、Agent 工具执行轨迹与历史问答。",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

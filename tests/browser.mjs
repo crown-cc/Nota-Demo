@@ -1,0 +1,34 @@
+import { chromium, expect } from '@playwright/test';
+const browser = await chromium.launch({ channel: 'chrome' });
+try {
+  for (const width of [1280, 390]) {
+    const p = await browser.newPage({ viewport: { width, height: 844 } });
+    p.setDefaultTimeout(15000);
+    p.on('pageerror', (e) => console.error(e.message));
+    await p.goto('http://localhost:3000', { waitUntil: 'domcontentloaded' });
+    await p.getByText('注册新账户').click();
+    await p.locator('[type=email]').fill(crypto.randomUUID() + '@example.org');
+    await p.locator('[type=password]').fill(crypto.randomUUID());
+    await p.locator('[type=submit]').click();
+    await p.locator('textarea').first().fill('把核对供应商报价加入待办。明天下午三点提醒我联系供应商。');
+    await p.getByLabel('发送并 AI 整理').click();
+    await p.waitForURL(/note=/);
+    await p.reload({ waitUntil: 'domcontentloaded' });
+    await expect
+      .poll(
+        async () => (await (await p.request.get('http://localhost:3000/api/notes')).json())[0]?.status,
+        { timeout: 35000 },
+      )
+      .toBe('succeeded');
+    for (const k of ['todos', 'reminders'])
+      expect((await (await p.request.get('http://localhost:3000/api/' + k)).json()).length).toBe(1);
+    await expect(p.locator('body')).toContainText('供应商');
+    await expect(p.getByText('save_note_summary', { exact: true }).first()).toBeVisible({
+      timeout: 10000,
+    });
+    console.log(width, (await p.locator('body').innerText()).slice(0, 210));
+    await p.close();
+  }
+} finally {
+  await browser.close();
+}

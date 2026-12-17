@@ -1,0 +1,14 @@
+create table if not exists accounts(id uuid primary key default gen_random_uuid(),email text unique,password text,profile jsonb);
+create table if not exists sessions(token text primary key,u uuid references accounts,expires timestamptz default now()+interval '30 days');
+create table if not exists items(u uuid references accounts,k text,id uuid default gen_random_uuid(),d jsonb,created timestamptz default now(),primary key(u,k,id));
+create index if not exists feed on items(u,k,created desc);
+create unique index if not exists action on items(u,k,(d->>'sourceActionId'));
+create table if not exists buckets(u uuid,day text,used int default 0 check(used between 0 and 10),primary key(u,day));
+create table if not exists jobs(id uuid primary key default gen_random_uuid(),u uuid,key text,hash text,k text,item uuid,state text default 'queued',day text,billing text default 'released',lease timestamptz default now(),fence int default 0,tries int default 0,ctx jsonb default '{}',unique(u,key));
+create index if not exists ready on jobs(state,lease);
+create table if not exists events(seq bigserial primary key,u uuid,k text,item uuid,body jsonb);
+create index if not exists replay on events(u,seq);
+create table if not exists spending(day text primary key,calls int);
+create table if not exists requests(u uuid,key uuid,digest text,item uuid,primary key(u,key));
+create index if not exists upcoming on items((d->>'status')) where k='reminders';
+create index if not exists ledger on jobs(u,day,billing);

@@ -1,0 +1,187 @@
+@import 'tailwindcss';
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --nota-bg: #fafafa;
+  --nota-surface: #ffffff;
+  --nota-surface-sub: #fafafa;
+  --nota-surface-hover: #efefef;
+  --nota-active-nav: #eaeaea;
+  --nota-border: rgba(0, 0, 0, 0.065);
+  --nota-border-strong: rgba(0, 0, 0, 0.14);
+  --nota-text: #262626;
+  --nota-text-secondary: #595959;
+  --nota-text-muted: #8c8c8c;
+  --nota-accent: #2e9b6b;
+  --nota-accent-hover: #25845a;
+  --nota-accent-soft: rgba(46, 155, 107, 0.08);
+  --nota-accent-fg: #ffffff;
+  --nota-cta: #262626;
+  --nota-cta-hover: #3b3b3b;
+  --nota-cta-fg: #ffffff;
+  --nota-warn: #b45309;
+  --nota-warn-soft: rgba(180, 83, 9, 0.08);
+  --nota-danger: #b91c1c;
+  --nota-danger-soft: rgba(185, 28, 28, 0.08);
+  --nota-success: #2e9b6b;
+  --nota-success-soft: rgba(46, 155, 107, 0.08);
+  --nota-heat-0: #efefef;
+  --nota-heat-1: #bcead1;
+  --nota-heat-2: #76d1a2;
+  --nota-heat-3: #30b376;
+}
+
+.dark {
+  --nota-bg: #181818;
+  --nota-surface: #222222;
+  --nota-surface-sub: #1c1c1c;
+  --nota-surface-hover: #2b2b2b;
+  --nota-active-nav: #2e2e2e;
+  --nota-border: rgba(255, 255, 255, 0.065);
+  --nota-border-strong: rgba(255, 255, 255, 0.14);
+  --nota-text: #e6e6e4;
+  --nota-text-secondary: #a8a8a4;
+  --nota-text-muted: #70706c;
+  --nota-accent: #479e78;
+  --nota-accent-hover: #54b088;
+  --nota-accent-soft: rgba(71, 158, 120, 0.13);
+  --nota-accent-fg: #0d1612;
+  --nota-cta: #e6e6e4;
+  --nota-cta-hover: #ffffff;
+  --nota-cta-fg: #181818;
+  --nota-warn: #f59e0b;
+  --nota-warn-soft: rgba(245, 158, 11, 0.12);
+  --nota-danger: #f87171;
+  --nota-danger-soft: rgba(248, 113, 113, 0.12);
+  --nota-success: #479e78;
+  --nota-success-soft: rgba(71, 158, 120, 0.13);
+  --nota-heat-0: rgba(255, 255, 255, 0.07);
+  --nota-heat-1: rgba(71, 158, 120, 0.3);
+  --nota-heat-2: rgba(71, 158, 120, 0.58);
+  --nota-heat-3: rgba(71, 158, 120, 0.9);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--nota-bg);
+    color: var(--nota-text);
+    font-family:
+      'Plus Jakarta Sans',
+      'Noto Sans SC',
+      -apple-system,
+      BlinkMacSystemFont,
+      'PingFang SC',
+      'Hiragino Sans GB',
+      'Microsoft YaHei',
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(132, 129, 120, 0.2);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(132, 129, 120, 0.35);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@keyframes nota-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nota-slide-left {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes nota-slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-nota-in {
+  animation: nota-fade-up 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-slide-in-right {
+  animation: nota-slide-left 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-slide-in-left {
+  animation: nota-slide-right 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-nota-in,
+  .animate-slide-in-right,
+  .animate-slide-in-left {
+    animation: none;
+  }
+}
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+  body {
+    padding-top: env(safe-area-inset-top);
+    overflow-wrap: anywhere;
+  }
+  nav {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  button {
+    touch-action: manipulation;
+  }
+}
