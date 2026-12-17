@@ -77,6 +77,8 @@ export default function App() {
     const root = document.documentElement;
     if (theme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
+    const accent = getComputedStyle(root).getPropertyValue('--nota-accent').trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', accent);
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   }, [theme]);
 
@@ -364,11 +366,7 @@ export default function App() {
       {activeNav !== 'assistant' && !activeNote && !showMobileRecorder && (
         <>
           <button className="chat-launch" aria-label="打开 AI 对话" popoverTarget="nota-chat">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-              <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <path d="M3 10v4m4-8v12m5-15v18m5-13v8m4-6v4" />
-              </g>
-            </svg>
+            <img src="/assistant.svg" width="46" height="46" alt="" />
           </button>
           <div
             ref={chat}

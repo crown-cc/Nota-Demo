@@ -12,6 +12,32 @@ try {
     await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
   };
   await page.goto('http://localhost:3000', { waitUntil: 'domcontentloaded' });
+  const checkTheme = async () => {
+    const accent = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--nota-accent').trim(),
+    );
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', accent);
+    return accent;
+  };
+  const submit = page.locator('.auth-paper [type=submit]');
+  await expect(submit).toBeVisible();
+  const light = await checkTheme();
+  const manifest = await (await page.request.get('http://localhost:3000/manifest.webmanifest')).json();
+  expect(manifest.theme_color).toBe(light);
+  expect(await (await page.request.get('http://localhost:3000/nota.svg')).text()).toContain(light);
+  await page.locator('.wordmark img').evaluate((img) => img.decode());
+  const icon = await page.locator('link[rel="icon"]').evaluate((el) => el.href);
+  expect(await (await page.request.get(icon)).text()).toContain(light);
+  const primary = await submit.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await expect(page.locator('.wordmark span')).toHaveCSS('color', primary);
+  await click('切换主题');
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  const dark = await checkTheme();
+  const darkPrimary = await page.locator('.wordmark span').evaluate((el) => getComputedStyle(el).color);
+  await expect(submit).toHaveCSS('background-color', darkPrimary);
+  expect(darkPrimary).not.toBe(primary);
+  expect(dark).not.toBe(light);
+  await click('切换主题');
   await click('注册新账户');
   await page.locator('[type=email]').fill('ui-' + crypto.randomUUID() + '@example.org');
   await page.locator('[type=password]').fill(crypto.randomUUID());
@@ -41,6 +67,7 @@ try {
   await click('仅看文字');
   await navigate('待办管理');
   await page.getByPlaceholder('添加一条待办…').fill('校对设计稿');
+  await expect(button('添加')).toHaveCSS('background-color', primary);
   await click('添加');
   const tick = page.getByRole('checkbox');
   await expect(tick).toHaveCount(1);
@@ -89,6 +116,10 @@ try {
   await click('切换深色模式');
   await navigate('全部便签');
   await expect(page.locator('html')).toHaveClass(/dark/);
+  expect(await checkTheme()).toBe(dark);
+  await navigate('提醒中心');
+  await page.getByLabel('提醒内容').fill('检查深色主题');
+  await expect(button('添加')).toHaveCSS('background-color', darkPrimary);
   expect(errors).toEqual([]);
   console.log('Mobile UI passed');
 } finally {

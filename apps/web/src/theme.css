@@ -1,6 +1,9 @@
 :root {
   color-scheme: light;
   --nota-bg: #fafafa;
+  --nota-auth-field: #ebebeb;
+  --nota-auth-border: #d4d4d4;
+  --nota-auth-hint: #929292;
   --nota-surface: #ffffff;
   --nota-surface-sub: #f5f5f5;
   --nota-surface-hover: #eeeeee;
@@ -13,8 +16,7 @@
   --nota-text-secondary: #606060;
   --nota-text-muted: #777777;
   --nota-accent: #16764b;
-  --nota-accent-hover: #11613e;
-  --nota-accent-soft: rgba(46, 155, 107, 0.08);
+  --nota-accent-hover: color-mix(in srgb, var(--nota-accent) 84%, black);
   --nota-accent-fg: #ffffff;
   --nota-cta: var(--nota-accent);
   --nota-warn: #b45309;
@@ -22,14 +24,14 @@
   --nota-danger: #b91c1c;
   --nota-danger-soft: rgba(185, 28, 28, 0.08);
   --nota-heat-0: #efefef;
-  --nota-heat-1: #bcead1;
-  --nota-heat-2: #76d1a2;
-  --nota-heat-3: #30b376;
 }
 
 .dark {
   color-scheme: dark;
   --nota-bg: #171a18;
+  --nota-auth-field: var(--nota-surface);
+  --nota-auth-border: var(--nota-border-strong);
+  --nota-auth-hint: var(--nota-text-muted);
   --nota-surface: #222723;
   --nota-surface-sub: #202020;
   --nota-surface-hover: #303030;
@@ -42,8 +44,7 @@
   --nota-text-secondary: #bbbbbb;
   --nota-text-muted: #aaaaaa;
   --nota-accent: #76dba4;
-  --nota-accent-hover: #91d3b2;
-  --nota-accent-soft: rgba(118, 196, 160, 0.13);
+  --nota-accent-hover: color-mix(in srgb, var(--nota-accent) 84%, white);
   --nota-accent-fg: #0d1612;
   --nota-cta: var(--nota-accent);
   --nota-warn: #f59e0b;
@@ -51,9 +52,6 @@
   --nota-danger: #f87171;
   --nota-danger-soft: rgba(248, 113, 113, 0.12);
   --nota-heat-0: rgba(255, 255, 255, 0.07);
-  --nota-heat-1: rgba(71, 158, 120, 0.3);
-  --nota-heat-2: rgba(71, 158, 120, 0.58);
-  --nota-heat-3: rgba(71, 158, 120, 0.9);
 }
 
 :root,
@@ -69,11 +67,17 @@
   --nota-pad: 20px;
   --nota-radius: 15px;
   --nota-control: 10px;
+  --nota-accent-soft: color-mix(in srgb, var(--nota-accent) 9%, transparent);
+  --nota-heat-1: color-mix(in srgb, var(--nota-accent) 24%, var(--nota-heat-0));
+  --nota-heat-2: color-mix(in srgb, var(--nota-accent) 52%, var(--nota-heat-0));
+  --nota-heat-3: color-mix(in srgb, var(--nota-accent) 84%, var(--nota-heat-0));
+  --nota-scrollbar: color-mix(in srgb, var(--nota-text-muted) 20%, transparent);
+  --nota-scrollbar-hover: color-mix(in srgb, var(--nota-text-muted) 35%, transparent);
   --nota-success: var(--nota-accent);
   --nota-success-soft: var(--nota-accent-soft);
   --nota-cta-hover: var(--nota-accent-hover);
   --nota-cta-fg: var(--nota-accent-fg);
-  --nota-focus: #25bd76;
+  --nota-focus: var(--nota-accent);
   --nota-scrim: rgb(13 28 20 / 0.32);
   --nota-wash: color-mix(in srgb, var(--nota-focus) 8%, var(--nota-surface));
   --nota-shadow: 0 1px 2px rgb(15 39 25 / 0.04), 0 4px 14px rgb(15 39 25 / 0.035);

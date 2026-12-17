@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#282829"/>
+      <stop offset="1" stop-color="#09090a"/>
+    </linearGradient>
+    <radialGradient id="pearl" cx="34%" cy="25%" r="72%">
+      <stop stop-color="#fff"/>
+      <stop offset=".47" stop-color="#e8e8e8"/>
+      <stop offset=".82" stop-color="#bcbcbf"/>
+      <stop offset="1" stop-color="#85858a"/>
+    </radialGradient>
+    <clipPath id="frame"><rect width="96" height="96" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="96" height="96" fill="url(#ink)"/>
+    <g transform="rotate(22 57 62)">
+      <path fill="url(#pearl)" d="M4 88C4 42 20 18 56 18c37 0 57 29 57 70v41H4Z"/>
+      <g fill="#111113">
+        <rect x="27" y="45" width="12" height="24" rx="6"/>
+        <rect x="60" y="40" width="13" height="29" rx="6.5"/>
+      </g>
+      <path d="M44 76q6 5 12-1" stroke="#28282b" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

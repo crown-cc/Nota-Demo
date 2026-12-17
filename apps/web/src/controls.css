@@ -53,10 +53,14 @@ button.ui-button[data-tone='plain'] {
   padding: 6px;
   min-width: 36px;
 }
-button.ui-button:not(:disabled):hover,
+button.ui-button[data-tone='primary']:not(:disabled):hover,
 .nota-shell .nota-action:not(:disabled):hover {
+  background: var(--nota-cta-hover);
+}
+button.ui-button[data-tone='danger']:not(:disabled):hover {
   filter: brightness(0.94);
 }
+button.ui-button[data-tone='quiet']:hover,
 button.ui-button[data-tone='plain']:hover,
 .choice-trigger:hover {
   background: var(--nota-surface-hover);

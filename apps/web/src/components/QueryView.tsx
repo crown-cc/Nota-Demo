@@ -83,7 +83,7 @@ export function QueryView({
             <span>{quota.isUnlimited ? 'Pro 不限次数' : `每次 1 次 · 今日剩余 ${remaining} 次`}</span>
             <button
               disabled={!question.trim()}
-              className="inline-flex items-center gap-1 rounded-lg px-3 py-2 bg-[var(--nota-cta)] text-[var(--nota-cta-fg)] disabled:bg-[var(--nota-surface-hover)] disabled:text-[var(--nota-text-muted)]"
+              className="inline-flex items-center gap-1 rounded-lg px-3 py-2 bg-[var(--nota-cta)] enabled:hover:bg-[var(--nota-cta-hover)] text-[var(--nota-cta-fg)] disabled:bg-[var(--nota-surface-hover)] disabled:text-[var(--nota-text-muted)]"
             >
               检索回答
               <ArrowRight size={15} />

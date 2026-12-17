@@ -175,7 +175,7 @@ export function RemindersView({
                                 }
                                 setEditingId(null);
                               }}
-                              className="px-3 py-1 rounded bg-[var(--nota-cta)] text-[var(--nota-cta-fg)] text-xs font-medium"
+                              className="px-3 py-1 rounded bg-[var(--nota-cta)] enabled:hover:bg-[var(--nota-cta-hover)] text-[var(--nota-cta-fg)] text-xs font-medium"
                             >
                               保存
                             </button>

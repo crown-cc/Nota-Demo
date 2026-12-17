@@ -146,12 +146,8 @@ export function SettingsView({
             <p>两种方案均可不限次保存原文、编辑待办、接收站内提醒和查看执行轨迹。</p>
           </div>
         </details>
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--nota-border)] text-xs text-[var(--nota-danger)] hover:bg-[var(--nota-danger-soft)] whitespace-nowrap"
-        >
-          <LogOut className="w-3.5 h-3.5" />
+        <button type="button" onClick={onSignOut} className="sign-out">
+          <LogOut size={16} />
           <span>退出登录</span>
         </button>
       </div>

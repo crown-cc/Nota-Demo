@@ -283,7 +283,7 @@ export function NoteDetailView({
               <button
                 type="submit"
                 disabled={!clarifyInput.trim()}
-                className="px-3 py-1.5 rounded-lg bg-[var(--nota-accent)] text-[var(--nota-accent-fg)] text-xs font-medium disabled:opacity-40 whitespace-nowrap"
+                className="px-3 py-1.5 rounded-lg bg-[var(--nota-cta)] enabled:hover:bg-[var(--nota-cta-hover)] text-[var(--nota-cta-fg)] text-xs font-medium disabled:opacity-40 whitespace-nowrap"
               >
                 确认继续
               </button>
@@ -691,7 +691,7 @@ export function NoteDetailView({
                 <button
                   type="button"
                   onClick={handleSaveTranscriptAndReprocess}
-                  className="px-3 py-1 rounded-lg bg-[var(--nota-accent)] text-[var(--nota-accent-fg)] text-xs font-medium"
+                  className="px-3 py-1 rounded-lg bg-[var(--nota-cta)] enabled:hover:bg-[var(--nota-cta-hover)] text-[var(--nota-cta-fg)] text-xs font-medium"
                 >
                   保存并重新整理
                 </button>

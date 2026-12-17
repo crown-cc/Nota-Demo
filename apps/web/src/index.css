@@ -61,12 +61,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(132, 129, 120, 0.2);
+  background: var(--nota-scrollbar);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(132, 129, 120, 0.35);
+  background: var(--nota-scrollbar-hover);
 }
 
 .pb-safe {
@@ -312,20 +312,6 @@
   }
 }
 
-.nota-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  background: var(--nota-cta);
-  color: var(--nota-cta-fg);
-  border-radius: 9px;
-  padding: 8px 13px;
-  font-size: 13px;
-}
-.nota-action:disabled {
-  opacity: 0.5;
-}
 .nota-form {
   display: grid;
   gap: 14px;

@@ -96,6 +96,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource/fredoka':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@formkit/auto-animate':
         specifier: ^0.11.0
         version: 0.11.0
@@ -407,6 +410,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/fredoka@5.3.1':
+    resolution: {integrity: sha512-SlxQ/5ycMIup/ydXYrXJylo2b1Mw9h4efFKtbJQc2HsKtJDz0229qr5wY7McOiwIxpY5xJKBk6y+sLyOAf1E+g==}
 
   '@formkit/auto-animate@0.11.0':
     resolution: {integrity: sha512-UgxBCHi9eh+PvDbuh+E8tLuqIjhewypZ6ueDFSu8cf3BjdGmTUcrt0AGQzKzoZ/TADlX0vS1xQftZpKx084Wpw==}
@@ -2313,6 +2319,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/fredoka@5.3.1': {}
 
   '@formkit/auto-animate@0.11.0': {}
 
