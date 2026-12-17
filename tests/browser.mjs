@@ -23,6 +23,9 @@ try {
     for (const k of ['todos', 'reminders'])
       expect((await (await p.request.get('http://localhost:3000/api/' + k)).json()).length).toBe(1);
     await expect(p.locator('body')).toContainText('供应商');
+    const trace = p.locator('details.trace-log');
+    await expect(p.locator('.detail-tools')).toContainText('已完成', { timeout: 15000 });
+    if (!(await trace.evaluate((el) => el.open))) await trace.locator(':scope > summary').click();
     await expect(p.getByText('save_note_summary', { exact: true }).first()).toBeVisible({
       timeout: 10000,
     });

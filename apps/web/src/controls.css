@@ -1,0 +1,411 @@
+button,
+summary,
+a {
+  cursor: pointer;
+}
+button,
+a,
+input,
+textarea,
+summary {
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.2s,
+    scale 0.18s var(--nota-ease),
+    opacity 0.16s;
+}
+button:active:not(:disabled) {
+  scale: 0.965;
+}
+button:disabled {
+  cursor: default;
+}
+
+button.ui-button,
+.nota-shell .nota-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 15px;
+  border-radius: var(--nota-control);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: var(--nota-cta);
+  color: var(--nota-cta-fg);
+}
+button.ui-button[data-tone='quiet'] {
+  background: var(--nota-surface-sub);
+  color: var(--nota-text-secondary);
+}
+button.ui-button[data-tone='danger'] {
+  background: var(--nota-danger);
+  color: var(--nota-surface);
+}
+button.ui-button[data-tone='plain'] {
+  background: transparent;
+  color: var(--nota-text-muted);
+  padding: 6px;
+  min-width: 36px;
+}
+button.ui-button:not(:disabled):hover,
+.nota-shell .nota-action:not(:disabled):hover {
+  filter: brightness(0.94);
+}
+button.ui-button[data-tone='plain']:hover,
+.choice-trigger:hover {
+  background: var(--nota-surface-hover);
+}
+.ui-button:disabled,
+.nota-shell button.nota-action:disabled,
+.batch-bar button:disabled {
+  opacity: 0.45;
+}
+.choice-trigger {
+  min-height: 36px;
+  border-radius: var(--nota-control);
+  font-size: 13px;
+}
+.choice-panel {
+  box-shadow: var(--nota-pop);
+  padding: 5px;
+  max-width: min(88vw, 370px);
+  overscroll-behavior: contain;
+}
+.choice-panel:popover-open {
+  animation: pop-in 0.16s var(--nota-ease);
+}
+.choice-panel button {
+  min-height: 38px;
+  text-align: left;
+}
+.choice-panel button[aria-pressed='true'] {
+  background: var(--nota-accent-soft);
+  font-weight: 550;
+}
+.choice-panel button svg {
+  flex: none;
+}
+.choice-panel button:focus-visible {
+  outline-offset: -2px;
+}
+.ui-tick {
+  flex: none;
+  align-self: flex-start;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+}
+.ui-tick:before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.ui-tick span {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  border: 1.5px solid var(--nota-border-strong);
+  transition: all 0.16s;
+}
+.ui-tick[data-selecting='true'] span {
+  border-radius: 50%;
+  border-color: var(--nota-accent);
+  background: var(--nota-accent-soft);
+}
+.ui-tick:hover span {
+  border-color: var(--nota-accent);
+}
+.ui-tick[aria-checked='true'] span {
+  background: var(--nota-accent);
+  color: var(--nota-accent-fg);
+  border-color: transparent;
+}
+.ui-tick svg {
+  animation: pop-in 0.19s var(--nota-ease);
+}
+.batch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: var(--nota-small);
+  color: var(--nota-text-muted);
+  margin: 0 0 8px;
+  flex-wrap: wrap;
+}
+.batch-bar button {
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+.batch-bar button:hover:not(:disabled) {
+  background: var(--nota-surface-hover);
+}
+.batch-bar[data-active='true'] {
+  background: var(--nota-wash);
+  padding: 4px 6px;
+  border: 1px solid var(--nota-border);
+  border-radius: 12px;
+  animation: pop-in 0.18s var(--nota-ease);
+}
+.batch-bar[data-active='true'] button:first-child {
+  margin-right: auto;
+  color: var(--nota-accent);
+}
+.task-row:has(.ui-tick[data-selecting='true'][aria-checked='true']),
+.note-paper:has(.ui-tick[aria-checked='true']) {
+  background: var(--nota-wash);
+}
+.nota-modal[open] {
+  width: min(380px, 92vw);
+  border-radius: 20px;
+  box-shadow: var(--nota-pop);
+  animation: pop-in 0.22s var(--nota-ease);
+  overscroll-behavior: contain;
+}
+.nota-modal[open]::backdrop {
+  backdrop-filter: blur(3px);
+  animation: fade-in 0.2s;
+}
+.ui-panel {
+  padding: var(--nota-pad);
+  font-size: var(--nota-body);
+  color: var(--nota-text);
+  text-align: left;
+  line-height: 1.75;
+}
+.ui-panel p {
+  color: var(--nota-text-secondary);
+}
+.ui-panel-head,
+.ui-month,
+.ui-actions,
+.ui-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ui-panel-head {
+  margin-bottom: 12px;
+}
+.ui-panel-head h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+.ui-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.ui-date {
+  max-width: 100%;
+  min-width: 0;
+}
+.time-label {
+  display: grid;
+  gap: 8px;
+  color: var(--nota-text-muted);
+  font-size: 12px;
+}
+.ui-date > .ui-button {
+  font-variant-numeric: tabular-nums;
+}
+.ui-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  text-align: center;
+  margin-block: 10px;
+}
+.ui-days small {
+  color: var(--nota-text-muted);
+}
+.ui-days button {
+  height: 38px;
+  border-radius: 10px;
+}
+.ui-days button:hover {
+  background: var(--nota-surface-hover);
+}
+.ui-days button[aria-pressed='true'] {
+  background: var(--nota-accent);
+  color: var(--nota-accent-fg);
+}
+.ui-time {
+  border-top: 1px solid var(--nota-border);
+  padding-top: 14px;
+}
+.ui-time > span {
+  margin-right: auto;
+}
+.nota-shell .nota-form {
+  padding: var(--nota-pad);
+  gap: var(--nota-gap);
+  border-radius: var(--nota-radius);
+  box-shadow: var(--nota-shadow);
+  border: 1px solid var(--nota-border);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.nota-form input:not([type='hidden']),
+.nota-form textarea {
+  border: 1px solid transparent;
+  line-height: 1.65;
+}
+.nota-form input:focus,
+.nota-form textarea:focus,
+.preferences input:focus {
+  outline: none;
+  border-color: var(--nota-focus);
+  box-shadow: 0 0 0 3px var(--nota-accent-soft);
+}
+.nota-shell .nota-form textarea {
+  resize: vertical;
+}
+.nota-shell details > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  list-style: none;
+}
+.nota-shell summary::-webkit-details-marker {
+  display: none;
+}
+.nota-shell summary:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid var(--nota-text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: -45deg;
+  transition: rotate 0.2s;
+}
+.nota-shell details[open] > summary:before {
+  rotate: 45deg;
+}
+.nota-shell details[open] > *:not(summary) {
+  animation: nota-fade-up 0.18s var(--nota-ease);
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-width: 767px) {
+  .ui-panel .ui-button,
+  .choice-panel button,
+  .choice-trigger,
+  .nota-shell .nota-action,
+  button.ui-button {
+    min-height: 42px;
+  }
+  .batch-bar button {
+    padding: 9px 5px;
+  }
+  .ui-tick:before {
+    inset: -11px;
+  }
+  .ui-days button {
+    height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.ui-drawer {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  background: transparent;
+  color: var(--nota-text);
+  overflow: hidden;
+}
+.ui-drawer[data-side='right'] {
+  justify-content: flex-end;
+}
+.ui-drawer::backdrop {
+  background: var(--nota-scrim);
+  backdrop-filter: blur(2px);
+  animation: fade-in 0.2s;
+}
+.ui-drawer .notice-panel {
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+}
+.ui-drawer .mobile-drawer {
+  animation-duration: 0.26s;
+}
+@media (max-width: 767px) {
+  .ui-drawer .notice-panel {
+    border-radius: 20px 20px 0 0;
+    height: 88dvh;
+    align-self: end;
+    animation: sheet-in 0.3s var(--nota-ease);
+  }
+}
+.ui-drawer:not([open]) {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.ui-drawer,
+.ui-drawer::backdrop,
+.chat-panel {
+  transition:
+    opacity 0.2s ease,
+    display 0.23s allow-discrete,
+    overlay 0.23s allow-discrete;
+}
+.ui-drawer:not([open])::backdrop {
+  opacity: 0;
+}
+.ui-drawer > div {
+  transition: translate 0.23s var(--nota-ease);
+}
+.ui-drawer:not([open])[data-side='left'] > div {
+  translate: -100% 0;
+}
+.ui-drawer:not([open])[data-side='right'] > div {
+  translate: 100% 0;
+}
+@media (max-width: 767px) {
+  .ui-drawer:not([open])[data-side='right'] > div {
+    translate: 0 100%;
+  }
+}
+.ui-drawer:focus {
+  outline: none;
+}

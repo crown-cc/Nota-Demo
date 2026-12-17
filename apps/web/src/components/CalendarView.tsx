@@ -1,3 +1,4 @@
+import { DateTimeField, FieldChoice, useConfirm } from './UI';
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { WorkspaceResources, CalendarEntry } from '../types/nota';
@@ -15,6 +16,7 @@ export function CalendarView({
   run: Run;
   go: (page: string) => void;
 }) {
+  const ask = useConfirm();
   const zone = data.user.timezone;
   const local = (time: string) => new Date(time).toLocaleDateString('sv-SE', { timeZone: zone });
   const today = local(new Date().toISOString());
@@ -59,7 +61,7 @@ export function CalendarView({
             <ChevronRight size={17} />
           </button>
         </div>
-        <div className="grid grid-cols-7 bg-[var(--nota-surface)] rounded-xl p-2 gap-1">
+        <div className="calendar-grid grid grid-cols-7 bg-[var(--nota-surface)] rounded-xl p-2 gap-1">
           {Array.from('一二三四五六日').map((d) => (
             <span className="text-center py-2 text-xs opacity-60" key={d}>
               {d}
@@ -93,7 +95,7 @@ export function CalendarView({
                         {items[0].x.title}
                         {items.length > 1 ? ' +' + (items.length - 1) : ''}
                       </span>
-                      <span className="md:hidden">{items.length} 项</span>
+                      <span className="md:hidden month-count">{items.length} 项</span>
                     </>
                   )}
                 </span>
@@ -101,9 +103,9 @@ export function CalendarView({
             );
           })}
         </div>
-        <div className="flex items-center justify-between">
+        <div className="calendar-date flex items-center justify-between">
           <h2>
-            {day} <small className="opacity-60">{zone}</small>
+            {m} 月 {Number(day.slice(-2))} 日 <small className="opacity-60">{zone}</small>
           </h2>
           <button className="nota-action" onClick={() => setEdit(null)}>
             <Plus size={15} />
@@ -132,29 +134,27 @@ export function CalendarView({
             }}
           >
             <input required name="title" placeholder="日程名称" defaultValue={edit?.title} />
-            <label>
+            <div className="time-label">
               设备时间 · {Intl.DateTimeFormat().resolvedOptions().timeZone}
-              <input
-                required
+              <DateTimeField
                 name="start"
-                type="datetime-local"
                 defaultValue={
                   start
                     ? key(start) + 'T' + pad(start.getHours()) + ':' + pad(start.getMinutes())
                     : day + 'T09:00'
                 }
               />
-            </label>
+            </div>
             {edit ? (
               <small>改期会同步移动关联的未触发提醒。</small>
             ) : (
-              <select name="lead" aria-label="提前提醒">
-                <option value="-1">不提醒</option>
-                <option value="0">准时提醒</option>
-                <option value="15">提前 15 分钟</option>
-                <option value="60">提前 1 小时</option>
-                <option value="1440">提前 1 天</option>
-              </select>
+              <FieldChoice
+                name="lead"
+                label="提前提醒"
+                options={['不提醒', '准时提醒', '提前 15 分钟', '提前 1 小时', '提前 1 天'].map(
+                  (label, i) => ({ label, value: ['-1', '0', '15', '60', '1440'][i] }),
+                )}
+              />
             )}
             <div className="flex gap-4">
               <button className="nota-action">保存日程</button>
@@ -168,18 +168,22 @@ export function CalendarView({
         {selected.map(({ x, kind, time }) => (
           <div
             key={x.id}
-            className="flex flex-wrap items-center gap-3 rounded-xl p-4 bg-[var(--nota-surface)]"
+            data-kind={kind}
+            className="calendar-row flex flex-wrap items-center gap-3 rounded-xl p-4 bg-[var(--nota-surface)]"
           >
             <span className="tabular-nums">{formatTimeShort(time, zone)}</span>
             <small className="text-[var(--nota-accent)]">{kind}</small>
-            <span className="flex-1 min-w-24 break-all">{x.title}</span>
+            <span className="calendar-title flex-1 min-w-24 break-all">
+              {x.title}
+              {'eventId' in x && x.eventId && <small className="block">关联日程</small>}
+            </span>
             {'startAt' in x ? (
               <>
                 <button onClick={() => setEdit(x)}>编辑</button>
                 <button
                   onClick={async () => {
                     if (
-                      confirm('取消该日程及关联提醒？') &&
+                      (await ask('取消该日程及关联提醒？', '确认取消日程')) &&
                       (await run('updateEvent', x.id, { status: 'cancelled' }))
                     )
                       setEdit(undefined);

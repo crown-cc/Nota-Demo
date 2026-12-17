@@ -54,7 +54,7 @@ export function QueryView({
     <div className="flex-1 h-full overflow-y-auto bg-[var(--nota-bg)]">
       <div className="max-w-[668px] mx-auto px-3 sm:px-6 pt-3 pb-24 md:pb-12">
         <h1 className="hidden md:block text-[15px] leading-9 font-semibold">历史问答</h1>
-        <div className="py-5 text-center">
+        <div className="query-lead">
           <Sparkles className="mx-auto mb-3 text-[var(--nota-accent)]" size={28} />
           <h2 className="font-medium text-lg">从便签里找回线索</h2>
           <p className="mt-1 text-xs text-[var(--nota-text-muted)]">
@@ -63,7 +63,7 @@ export function QueryView({
         </div>
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl bg-[var(--nota-surface)] p-3.5 border border-[var(--nota-border)] focus-within:border-[var(--nota-accent)]"
+          className="query-composer rounded-2xl bg-[var(--nota-surface)] p-3.5 border border-[var(--nota-border)] focus-within:border-[var(--nota-accent)]"
         >
           <textarea
             aria-label="历史问题"

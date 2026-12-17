@@ -1,0 +1,99 @@
+:root {
+  color-scheme: light;
+  --nota-bg: #fafafa;
+  --nota-surface: #ffffff;
+  --nota-surface-sub: #f5f5f5;
+  --nota-surface-hover: #eeeeee;
+  --nota-active-nav: #e8e8e8;
+  --nota-border: rgba(0, 0, 0, 0.065);
+  --nota-border-strong: rgba(0, 0, 0, 0.17);
+  --nota-text: #303030;
+  --nota-menu: #141414;
+  --nota-caption: #777777;
+  --nota-text-secondary: #606060;
+  --nota-text-muted: #777777;
+  --nota-accent: #16764b;
+  --nota-accent-hover: #11613e;
+  --nota-accent-soft: rgba(46, 155, 107, 0.08);
+  --nota-accent-fg: #ffffff;
+  --nota-cta: var(--nota-accent);
+  --nota-warn: #b45309;
+  --nota-warn-soft: rgba(180, 83, 9, 0.08);
+  --nota-danger: #b91c1c;
+  --nota-danger-soft: rgba(185, 28, 28, 0.08);
+  --nota-heat-0: #efefef;
+  --nota-heat-1: #bcead1;
+  --nota-heat-2: #76d1a2;
+  --nota-heat-3: #30b376;
+}
+
+.dark {
+  color-scheme: dark;
+  --nota-bg: #171a18;
+  --nota-surface: #222723;
+  --nota-surface-sub: #202020;
+  --nota-surface-hover: #303030;
+  --nota-active-nav: #383838;
+  --nota-border: rgba(255, 255, 255, 0.065);
+  --nota-border-strong: rgba(255, 255, 255, 0.14);
+  --nota-text: #dddddd;
+  --nota-menu: #e6e6e6;
+  --nota-caption: #a4b0a9;
+  --nota-text-secondary: #bbbbbb;
+  --nota-text-muted: #aaaaaa;
+  --nota-accent: #76dba4;
+  --nota-accent-hover: #91d3b2;
+  --nota-accent-soft: rgba(118, 196, 160, 0.13);
+  --nota-accent-fg: #0d1612;
+  --nota-cta: var(--nota-accent);
+  --nota-warn: #f59e0b;
+  --nota-warn-soft: rgba(245, 158, 11, 0.12);
+  --nota-danger: #f87171;
+  --nota-danger-soft: rgba(248, 113, 113, 0.12);
+  --nota-heat-0: rgba(255, 255, 255, 0.07);
+  --nota-heat-1: rgba(71, 158, 120, 0.3);
+  --nota-heat-2: rgba(71, 158, 120, 0.58);
+  --nota-heat-3: rgba(71, 158, 120, 0.9);
+}
+
+:root,
+.dark {
+  --nota-font:
+    system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC',
+    sans-serif;
+  --nota-small: 12px;
+  --nota-body: 14px;
+  --nota-title: 19px;
+  --nota-gutter: 24px;
+  --nota-gap: 16px;
+  --nota-pad: 20px;
+  --nota-radius: 15px;
+  --nota-control: 10px;
+  --nota-success: var(--nota-accent);
+  --nota-success-soft: var(--nota-accent-soft);
+  --nota-cta-hover: var(--nota-accent-hover);
+  --nota-cta-fg: var(--nota-accent-fg);
+  --nota-focus: #25bd76;
+  --nota-scrim: rgb(13 28 20 / 0.32);
+  --nota-wash: color-mix(in srgb, var(--nota-focus) 8%, var(--nota-surface));
+  --nota-shadow: 0 1px 2px rgb(15 39 25 / 0.04), 0 4px 14px rgb(15 39 25 / 0.035);
+  --nota-raised: 0 2px 6px rgb(20 46 31 / 0.055), 0 10px 26px rgb(20 46 31 / 0.08);
+  --nota-pop: 0 12px 46px rgb(12 33 23 / 0.16), 0 2px 6px rgb(12 33 23 / 0.06);
+  --nota-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.dark {
+  --nota-scrim: #0008;
+  --nota-shadow: 0 2px 12px #0002;
+  --nota-raised: 0 6px 20px #0004;
+  --nota-pop: 0 20px 56px #0007;
+}
+@media (max-width: 767px) {
+  :root,
+  .dark {
+    --nota-gutter: clamp(14px, 5vw, 22px);
+    --nota-gap: 12px;
+    --nota-pad: 16px;
+    --nota-title: 17px;
+    --nota-radius: 13px;
+  }
+}

@@ -1,10 +1,13 @@
+import { useAutoAnimate } from '@formkit/auto-animate/react';
+import { Choice } from './Choice';
 import { useBatch } from './Actions';
 import type { Run } from './CalendarView';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArchiveRestore,
-  ChevronDown,
+  Menu,
+  List,
   ChevronRight,
   Clock,
   FileAudio,
@@ -27,19 +30,24 @@ import {
   TodoItem,
   UserAccount,
 } from '../types/nota';
-import {
-  formatDateFull,
-  formatDuration,
-  formatHeaderDate,
-  getDateGroupLabel,
-  getGreetingByHour,
-} from '../utils/date';
+import { formatDateFull, formatDuration, getDateGroupLabel } from '../utils/date';
 import { RecorderStudio } from './RecorderStudio';
 import { NoteSourceMeta, NoteStatusLabel } from './StatusIndicator';
 
+function FeedItems({ children }: { children: React.ReactNode }) {
+  const [list] = useAutoAnimate<HTMLDivElement>({ duration: 210 });
+  return (
+    <div ref={list} className="space-y-2.5">
+      {children}
+    </div>
+  );
+}
 export type InboxFilterTab = 'all' | 'processing' | 'waiting_input' | 'succeeded' | 'archived';
 
 interface InboxViewProps {
+  onSearchAI: (q: string) => void;
+  onMenu: () => void;
+  unread: number;
   calendar: import('../types/nota').CalendarEntry[];
   run: Run;
   user: UserAccount;
@@ -72,6 +80,9 @@ const FILTER_LABELS: Record<InboxFilterTab, string> = {
 };
 
 export function InboxView({
+  onSearchAI,
+  onMenu,
+  unread,
   calendar,
   run,
   user,
@@ -96,9 +107,18 @@ export function InboxView({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTab, setFilterTab] = useState<InboxFilterTab>('all');
   const [sourceFilter, setSourceFilter] = useState<'all' | NoteSource>('all');
-  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
-  const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
-
+  const composer = useRef<HTMLTextAreaElement>(null);
+  function insert(prefix: string) {
+    const el = composer.current;
+    if (!el) return;
+    const start = el.selectionStart;
+    const add = prefix === '• ' && start && composerText[start - 1] !== '\n' ? '\n' + prefix : prefix;
+    const next = composerText.slice(0, start) + add + composerText.slice(el.selectionEnd);
+    setComposerText(next);
+    localStorage.setItem(draftKey, next);
+    el.focus();
+    requestAnimationFrame(() => el.setSelectionRange(start + add.length, start + add.length));
+  }
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -115,9 +135,16 @@ export function InboxView({
   }, []);
 
   const remaining = Math.max(0, quota.limit - quota.used - quota.reserved);
-  const greeting = getGreetingByHour(user.timezone);
-  const todayLabel = formatHeaderDate(user.timezone);
-
+  const [ai, setAI] = useState(false);
+  const [quick, setQuick] = useState<'' | '今天的便签' | '语音记录' | '需要跟进'>('');
+  const [question, setQuestion] = useState('');
+  const [searching, setSearching] = useState(false);
+  const searchValue = ai ? question : searchQuery;
+  const updateSearch = ai ? setQuestion : setSearchQuery;
+  function submitSearch() {
+    if (ai && question.trim()) onSearchAI(question.trim());
+    else if (!ai) searchInputRef.current?.blur();
+  }
   const handleTextSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const trimmed = composerText.trim();
@@ -144,6 +171,8 @@ export function InboxView({
   };
 
   const filteredNotes = useMemo(() => {
+    const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: user.timezone });
+    const today = calendar.format(new Date());
     return notes.filter((n) => {
       if (filterTab === 'archived') {
         if (!n.archived) return false;
@@ -162,6 +191,10 @@ export function InboxView({
       if (selectedTag && !n.tags.includes(selectedTag)) return false;
       if (sourceFilter !== 'all' && n.source !== sourceFilter) return false;
 
+      if (quick === '今天的便签' && calendar.format(new Date(n.recordedAt)) !== today) return false;
+      if (quick === '语音记录' && n.source === 'text') return false;
+      if (quick === '需要跟进' && !['waiting_input', 'partial', 'failed'].includes(n.status))
+        return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const hay =
@@ -170,7 +203,7 @@ export function InboxView({
       }
       return true;
     });
-  }, [notes, filterTab, selectedTag, sourceFilter, searchQuery]);
+  }, [notes, filterTab, selectedTag, sourceFilter, searchQuery, quick, user.timezone]);
 
   const batch = useBatch(filteredNotes, 'notes', run);
   const groupedNotes = useMemo(() => {
@@ -191,133 +224,143 @@ export function InboxView({
   return (
     <div className="h-full overflow-y-auto bg-[var(--nota-bg)]">
       <div className="max-w-[668px] mx-auto px-3 sm:px-6 pt-0 md:pt-3 pb-24 md:pb-14">
-        {/* Flomo-style Single Clean Top Header */}
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <div className="flex items-center gap-2 min-w-0 relative">
-            <button
-              type="button"
-              onClick={() => setFilterMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-sm font-normal text-[var(--nota-text-secondary)] md:text-[15px] md:font-semibold hover:opacity-80 transition-opacity whitespace-nowrap"
-            >
-              <span>
-                <span className="hidden md:inline">{FILTER_LABELS[filterTab]}</span>
-                <span className="md:hidden">
-                  {filterTab === 'all' ? '筛选' : FILTER_LABELS[filterTab]}
-                </span>
-              </span>
-              <ChevronDown className="w-4 h-4 text-[var(--nota-text-muted)]" />
-            </button>
-
-            {filterMenuOpen && (
-              <>
-                <div className="fixed inset-0 z-20" onClick={() => setFilterMenuOpen(false)} />
-                <div className="absolute left-0 top-8 z-30 w-36 py-1 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] shadow-lg">
-                  {(Object.keys(FILTER_LABELS) as InboxFilterTab[]).map((tabKey) => (
-                    <button
-                      key={tabKey}
-                      type="button"
-                      onClick={() => {
-                        setFilterTab(tabKey);
-                        setFilterMenuOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${
-                        filterTab === tabKey
-                          ? 'text-[var(--nota-accent)] font-medium bg-[var(--nota-accent-soft)]'
-                          : 'text-[var(--nota-text-secondary)] hover:bg-[var(--nota-surface-hover)]'
-                      }`}
-                    >
-                      {FILTER_LABELS[tabKey]}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {selectedTag && (
+        <div className="feed-head">
+          <button className="mobile-menu md:hidden" type="button" onClick={onMenu} aria-label="打开菜单">
+            <Menu size={20} />
+            {unread > 0 && <i />}
+          </button>
+          <div className="feed-title">
+            <Choice<InboxFilterTab>
+              label="便签状态"
+              options={Object.entries(FILTER_LABELS).map(([value, label]) => ({
+                value: value as InboxFilterTab,
+                label,
+              }))}
+              value={filterTab}
+              onChange={setFilterTab}
+            />
+          </div>
+          <div
+            className="feed-search"
+            data-open={searching}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) {
+                setSearching(false);
+                setAI(false);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                searchInputRef.current?.blur();
+                setSearching(false);
+                setAI(false);
+              }
+            }}
+          >
+            <Search size={17} onClick={() => searchInputRef.current?.focus()} />
+            <input
+              ref={searchInputRef}
+              aria-label="搜索便签"
+              placeholder={searching ? '' : '⌘+K'}
+              onFocus={() => setSearching(true)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === 'Tab' && !e.shiftKey) {
+                  e.preventDefault();
+                  setAI(!ai);
+                }
+                if (e.key === 'Enter') submitSearch();
+              }}
+              value={searchValue}
+              onChange={(e) => updateSearch(e.target.value)}
+            />
+            {searchValue && (
               <button
-                type="button"
-                onClick={onClearTag}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--nota-surface-hover)] text-[var(--nota-text)] text-xs font-medium hover:opacity-80 whitespace-nowrap"
+                aria-label="清空搜索"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  updateSearch('');
+                  searchInputRef.current?.focus();
+                }}
               >
-                <Hash className="w-3 h-3 text-[var(--nota-text-muted)]" />
-                <span>{selectedTag}</span>
-                <X className="w-3 h-3 text-[var(--nota-text-muted)]" />
+                <X size={15} />
               </button>
             )}
-          </div>
-
-          {/* Compact Search + Source Filter Bar */}
-          <div className="flex items-center gap-1.5 min-w-0 flex-1 md:flex-none relative">
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--nota-surface-hover)]/80 border border-transparent focus-within:bg-[var(--nota-surface)] focus-within:border-[var(--nota-border-strong)] transition-colors flex-1 min-w-0 md:flex-none md:w-60 md:max-w-[26vw]">
-              <Search className="w-3.5 h-3.5 text-[var(--nota-text-muted)] shrink-0" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜索"
-                className="w-full bg-transparent text-xs text-[var(--nota-text)] placeholder:text-[var(--nota-caption)] focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="text-[var(--nota-text-muted)] hover:text-[var(--nota-text)]"
-                  aria-label="清空搜索"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setSourceMenuOpen((v) => !v)}
-              className={`p-2 rounded-lg transition-colors ${
-                sourceFilter !== 'all'
-                  ? 'bg-[var(--nota-active-nav)] text-[var(--nota-text)]'
-                  : 'bg-[var(--nota-surface-hover)]/80 text-[var(--nota-text-muted)] hover:text-[var(--nota-text)]'
-              }`}
-              title="按来源筛选"
-              aria-label="按来源筛选"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-            </button>
-
-            {sourceMenuOpen && (
+            {searching ? (
               <>
-                <div className="fixed inset-0 z-20" onClick={() => setSourceMenuOpen(false)} />
-                <div className="absolute right-0 top-9 z-30 w-32 py-1 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] shadow-lg">
-                  {(
-                    [
-                      ['all', '全部来源'],
-                      ['voice', '仅看录音'],
-                      ['text', '仅看文字'],
-                      ['upload', '音频文件'],
-                    ] as const
-                  ).map(([val, label]) => (
+                {!searchValue && <small>按 Tab 切换模式</small>}
+                <div className="search-modes">
+                  {['搜索', 'AI 搜索'].map((label, i) => (
                     <button
-                      key={val}
-                      type="button"
+                      key={label}
+                      aria-pressed={ai === !!i}
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => {
-                        setSourceFilter(val);
-                        setSourceMenuOpen(false);
+                        setAI(!!i);
+                        searchInputRef.current?.focus();
                       }}
-                      className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${
-                        sourceFilter === val
-                          ? 'text-[var(--nota-accent)] font-medium bg-[var(--nota-accent-soft)]'
-                          : 'text-[var(--nota-text-secondary)] hover:bg-[var(--nota-surface-hover)]'
-                      }`}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
+                <div className="search-suggestions" onMouseDown={(e) => e.preventDefault()}>
+                  {ai ? (
+                    <button disabled={!question.trim()} onClick={submitSearch}>
+                      在历史便签中提问{question.trim() ? ' ↵' : '，输入问题后按回车'}
+                    </button>
+                  ) : searchQuery.trim() ? (
+                    <button onClick={submitSearch}>查看 {filteredNotes.length} 条匹配便签</button>
+                  ) : (
+                    <>
+                      <p>快捷搜索</p>
+                      {(['今天的便签', '语音记录', '需要跟进'] as const).map((label) => (
+                        <button
+                          key={label}
+                          onClick={() => {
+                            setQuick(label);
+                            setFilterTab('all');
+                            setSourceFilter('all');
+                            searchInputRef.current?.blur();
+                            setSearching(false);
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </div>
               </>
+            ) : (
+              <Choice<NoteSource | 'all'>
+                label="按来源筛选"
+                icon={
+                  <SlidersHorizontal
+                    size={17}
+                    className={sourceFilter === 'all' ? '' : 'text-[var(--nota-accent)]'}
+                  />
+                }
+                value={sourceFilter}
+                onChange={setSourceFilter}
+                options={
+                  [
+                    { label: '全部来源', value: 'all' },
+                    { label: '仅看录音', value: 'voice' },
+                    { label: '仅看文字', value: 'text' },
+                    { label: '音频文件', value: 'upload' },
+                  ] as const
+                }
+              />
             )}
           </div>
         </div>
-
+        {selectedTag && (
+          <button className="tag-clear" onClick={onClearTag}>
+            #{selectedTag}
+            <X size={14} />
+          </button>
+        )}
         {/* Flomo-style Spacious Quick Capture Box */}
         <div className="mb-4 md:mb-6">
           {isRecordingInline ? (
@@ -331,12 +374,11 @@ export function InboxView({
               }}
             />
           ) : (
-            <form
-              onSubmit={handleTextSubmit}
-              className="rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] p-4 focus-within:border-[var(--nota-border-strong)] transition-colors"
-            >
+            <form onSubmit={handleTextSubmit} className="composer">
               <textarea
+                ref={composer}
                 rows={3}
+                aria-label="便签内容"
                 value={composerText}
                 onChange={(e) => {
                   setComposerText(e.target.value);
@@ -348,30 +390,49 @@ export function InboxView({
                     handleTextSubmit();
                   }
                 }}
-                placeholder="现在的想法是..."
+                placeholder="现在的想法是…"
                 className="w-full resize-none bg-transparent text-[14px] text-[var(--nota-text)] placeholder:text-[var(--nota-caption)] focus:outline-none leading-relaxed"
               />
 
               <div className="mt-2 pt-2.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1">
+                <div className="compose-tools">
                   <button
                     type="button"
-                    onClick={() => setIsRecordingInline(true)}
-                    className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--nota-text-secondary)] hover:text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)] transition-colors whitespace-nowrap"
-                    title="开始语音记录"
+                    aria-label="录音"
+                    title="录音"
+                    onClick={() =>
+                      window.matchMedia('(max-width:767px)').matches
+                        ? onSetShowMobileRecorder(true)
+                        : setIsRecordingInline(true)
+                    }
                   >
-                    <Mic className="w-3.5 h-3.5" />
-                    <span>录音</span>
+                    <Mic />
+                    <span className="hidden sm:inline">录音</span>
                   </button>
-
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-[var(--nota-text-muted)] hover:text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)] transition-colors whitespace-nowrap"
+                    aria-label="上传音频文件"
                     title="上传音频文件"
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">音频文件</span>
+                    <Upload />
+                  </button>
+                  <i />
+                  <button
+                    type="button"
+                    title="插入标签"
+                    aria-label="插入标签"
+                    onClick={() => insert('#')}
+                  >
+                    <Hash />
+                  </button>
+                  <button
+                    type="button"
+                    title="插入列表"
+                    aria-label="插入列表"
+                    onClick={() => insert('• ')}
+                  >
+                    <List />
                   </button>
                   <input
                     ref={fileInputRef}
@@ -400,36 +461,34 @@ export function InboxView({
           )}
         </div>
 
-        {/* Quiet Greeting & Date Anchor */}
-        <div className="items-center justify-between hidden md:flex text-xs text-[var(--nota-caption)] mb-3 px-0.5">
-          <span>
-            {greeting}，{user.name} · {todayLabel}
-          </span>
-          <span className="font-mono-tabular">{filteredNotes.length} 条记录</span>
+        <div className="feed-meta" data-selecting={batch.selecting}>
+          {!batch.selecting &&
+            (quick ? (
+              <button onClick={() => setQuick('')}>{quick} ×</button>
+            ) : (
+              <span>{filteredNotes.length ? filteredNotes.length + ' 条记录' : ''}</span>
+            ))}
+          {batch.bar}
         </div>
-
-        {batch.bar}
         {groupedNotes.length === 0 ? (
-          <div className="py-20 text-center rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)]">
+          <div className="empty-notes py-20 text-center rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)]">
             <InboxIcon className="w-8 h-8 text-[var(--nota-text-muted)] mx-auto mb-3 opacity-50" />
             <div className="text-sm font-medium text-[var(--nota-text)] mb-1">
-              {searchQuery || selectedTag ? '没有匹配的便签' : '这里还没有记录'}
+              {quick || searchQuery || selectedTag ? '没有匹配的便签' : '从第一条便签开始'}
             </div>
             <p className="text-xs text-[var(--nota-text-muted)] mb-4">
-              {searchQuery || selectedTag
+              {quick || searchQuery || selectedTag
                 ? '可以尝试清除搜索词或标签筛选。'
-                : '在上方写下想法或点击录音，Nota 会自动整理摘要与行动。'}
+                : '写下想法或录一段话，自动整理成摘要和待办。'}
             </p>
           </div>
         ) : (
           <div className="space-y-6">
             {groupedNotes.map((group) => (
               <section key={group.label} className="space-y-2.5">
-                <div className="text-[11px] font-medium text-[var(--nota-caption)] px-1">
-                  {group.label}
-                </div>
+                <div className="group-label">{group.label}</div>
 
-                <div className="space-y-2.5">
+                <FeedItems>
                   {group.items.map((note) => {
                     const selected = selectedNoteId === note.id;
                     const noteTodos = todos.filter((t) => t.sourceNoteId === note.id);
@@ -440,24 +499,24 @@ export function InboxView({
                     return (
                       <article
                         key={note.id}
-                        onClick={() => onSelectNote(note.id)}
+                        onClick={() => (batch.selecting ? batch.toggle(note.id) : onSelectNote(note.id))}
                         role="button"
                         tabIndex={0}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
+                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                             e.preventDefault();
-                            onSelectNote(note.id);
+                            batch.selecting ? batch.toggle(note.id) : onSelectNote(note.id);
                           }
                         }}
-                        className={`group rounded-xl border p-4 cursor-pointer transition-colors ${
+                        className={`note-paper group rounded-xl border p-4 cursor-pointer transition-colors ${
                           selected
                             ? 'border-[var(--nota-border-strong)] bg-[var(--nota-surface)] shadow-xs'
                             : 'border-transparent bg-[var(--nota-surface)] hover:border-[var(--nota-border-strong)]'
                         }`}
                       >
-                        {batch.check(note)}
                         <div className="flex items-center justify-between gap-3 mb-2.5">
                           <div className="flex items-center gap-2 text-xs text-[var(--nota-caption)] min-w-0">
+                            {batch.check(note)}
                             <span className="font-mono-tabular">
                               {formatDateFull(note.recordedAt, user.timezone)}
                             </span>
@@ -480,7 +539,8 @@ export function InboxView({
                               }}
                               title={note.archived ? '取消归档' : '归档'}
                               aria-label={note.archived ? '取消归档' : '归档'}
-                              className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-md text-[var(--nota-text-muted)] hover:text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)] transition-opacity"
+                              hidden={batch.selecting}
+                              className="archive-note opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-md text-[var(--nota-text-muted)] hover:text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)] transition-opacity"
                             >
                               {note.archived ? (
                                 <ArchiveRestore className="w-3.5 h-3.5" />
@@ -552,7 +612,7 @@ export function InboxView({
                       </article>
                     );
                   })}
-                </div>
+                </FeedItems>
               </section>
             ))}
           </div>
@@ -563,10 +623,10 @@ export function InboxView({
       {showMobileRecorder && (
         <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end">
           <div
-            className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+            className="fixed inset-0 bg-[var(--nota-scrim)] backdrop-blur-xs"
             onClick={() => onSetShowMobileRecorder(false)}
           />
-          <div className="relative z-10 pb-safe bg-[var(--nota-surface)] rounded-t-2xl">
+          <div className="recorder-sheet relative z-10 pb-safe bg-[var(--nota-surface)] rounded-t-2xl">
             <RecorderStudio
               userId={user.id}
               mode="sheet"

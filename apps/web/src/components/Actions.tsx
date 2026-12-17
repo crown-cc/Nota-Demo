@@ -1,41 +1,46 @@
-import { useEffect, useRef, useState } from 'react';
+import { Sparkles, CornerDownLeft, CalendarDays, ListChecks, Search } from 'lucide-react';
+import { useRef } from 'react';
+import { Button, Tick, Modal, useConfirm } from './UI';
+import { Choice } from './Choice';
+import { useEffect, useState } from 'react';
 import { request } from '../services/api';
 import type { Run } from './CalendarView';
 import type { NoteItem } from '../types/nota';
 
 export function Plan({ pro, run }: { pro: boolean; run: Run }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
     <div className="mt-4 flex items-center justify-between text-xs gap-2">
       <span>Nota Pro · $6.99 / 月 · 模拟订阅</span>
-      <button className="nota-action" onClick={() => dialog.current?.showModal()}>
+      <button className="nota-action" onClick={() => setShow(true)}>
         {pro ? '恢复 Free' : '升级 Pro'}
       </button>
-      <dialog className="nota-modal" ref={dialog}>
-        <div className="nota-form">
-          <h2 className="font-semibold text-lg">{pro ? '恢复 Free 方案？' : '确认模拟开通 Pro？'}</h2>
+      {show && (
+        <Modal title={pro ? '恢复 Free 方案？' : '确认模拟开通 Pro？'} onClose={() => setShow(false)}>
           <p>
             {pro
               ? '立即恢复每日 10 次限制，保留今天已用的 Free 次数。'
               : '每月 $6.99，本次模拟不会扣款或续费。开通后不限每日 AI 次数，直到手动恢复 Free。'}
           </p>
-          <div className="flex justify-end gap-4">
-            <button onClick={() => dialog.current?.close()}>取消</button>
+          <div className="ui-actions">
+            <Button tone="quiet" onClick={() => setShow(false)}>
+              取消
+            </Button>
             <button
               disabled={busy}
               className="nota-action"
               onClick={async () => {
                 setBusy(true);
-                if (await run('simulatePlan', pro ? 'free' : 'pro', true)) dialog.current?.close();
+                if (await run('simulatePlan', pro ? 'free' : 'pro', true)) setShow(false);
                 setBusy(false);
               }}
             >
               {pro ? '确认恢复' : '确认模拟开通'}
             </button>
           </div>
-        </div>
-      </dialog>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -90,7 +95,7 @@ export function PushSettings({ uid }: { uid: string }) {
     }
   }
   return (
-    <div className="flex items-center justify-between gap-4 text-sm">
+    <div className="push-settings flex items-center justify-between gap-4 text-sm">
       <div>
         浏览器系统通知
         <p className="text-xs opacity-70 mt-1">
@@ -118,13 +123,24 @@ export function Assistant({
 }) {
   const [text, setText] = useState(''),
     [busy, setBusy] = useState(false);
+  const editor = useRef<HTMLTextAreaElement>(null);
   const history = notes.filter((n) => n.assistant);
   const [context, setContext] = useState('');
   const id = parent?.id || context;
   return (
     <>
+      {!parent && (
+        <>
+          <h1 className="hidden md:block">AI 助手</h1>
+          <div className="query-lead">
+            <Sparkles />
+            <h2>今天想安排什么？</h2>
+            <p>查询便签，或直接创建、修改和取消事项</p>
+          </div>
+        </>
+      )}
       <form
-        className="nota-form"
+        className="nota-form assistant-form"
         onSubmit={async (e) => {
           e.preventDefault();
           if (!text.trim() || busy) return;
@@ -144,27 +160,24 @@ export function Assistant({
       >
         {!parent && (
           <>
-            <h1 className="text-lg font-semibold">AI 助手</h1>
-            <p className="text-xs opacity-70">
-              查询历史便签，创建、修改或取消日程、提醒和待办。明确的操作会直接执行。
-            </p>
-            <select value={context} onChange={(e) => setContext(e.target.value)} aria-label="对话上下文">
-              <option value="">新对话</option>
-              {history.map((n) => (
-                <option key={n.id} value={n.id}>
-                  继续 · {n.title}
-                </option>
-              ))}
-            </select>
+            <Choice
+              label="对话上下文"
+              value={context}
+              onChange={setContext}
+              options={[
+                { label: '新对话', value: '' },
+                ...history.map((n) => ({ label: '继续 · ' + n.title, value: n.id })),
+              ]}
+            />
           </>
         )}
         <textarea
-          rows={parent ? 2 : 4}
+          ref={editor}
+          aria-label={parent ? '继续对话内容' : '助手指令'}
+          rows={parent ? 2 : 3}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={
-            id ? '继续追问或调整，例如再提前半小时' : '例如明天 15 点安排评审，提前 30 分钟提醒我'
-          }
+          placeholder={id ? '继续追问或调整，例如再提前半小时' : '输入问题，或告诉我需要做什么…'}
         />
         <div className="flex justify-between items-center gap-2">
           <small className="opacity-60">{id ? '承接上文 · ' : ''}保存为便签</small>
@@ -173,12 +186,35 @@ export function Assistant({
           </button>
         </div>
       </form>
+      {!parent && (
+        <section className="starter">
+          <h2>试试这样说</h2>
+          {[
+            { icon: CalendarDays, q: '明天下午三点安排评审，提前半小时提醒我' },
+            { icon: ListChecks, q: '把整理会议纪要和确认报价加入待办' },
+            { icon: Search, q: '上周的便签里提到了哪些项目？' },
+          ].map(({ icon: Icon, q }) => (
+            <button
+              key={q}
+              onClick={() => {
+                setText(q);
+                editor.current?.focus();
+              }}
+            >
+              <Icon size={17} />
+              <span>{q}</span>
+              <CornerDownLeft size={14} />
+            </button>
+          ))}
+        </section>
+      )}
+      {!parent && history.length > 0 && <h2 className="section-label">最近对话</h2>}
       {!parent &&
         history.map((n) => (
           <button
             key={n.id}
             onClick={() => open(n.id)}
-            className="block w-full text-left p-4 bg-[var(--nota-surface)] rounded-xl"
+            className="assistant-entry block w-full text-left p-4 bg-[var(--nota-surface)] rounded-xl"
           >
             <strong>{n.rawText}</strong>
             <p className="mt-2 text-sm opacity-70">{n.summary || n.title}</p>
@@ -192,6 +228,7 @@ export function useBatch(
   kind: 'todos' | 'notes',
   run: Run,
 ) {
+  const ask = useConfirm();
   const [selection, set] = useState<string[] | null>(null);
   const ids = items.map((i) => i.id);
   const chosen = selection?.filter((id) => ids.includes(id)) || [];
@@ -199,19 +236,27 @@ export function useBatch(
   async function apply(mode: string) {
     if (
       !chosen.length ||
-      (mode.startsWith('delete') && !confirm('永久删除选中的 ' + chosen.length + ' 项？'))
+      (mode.startsWith('delete') && !(await ask('永久删除选中的 ' + chosen.length + ' 项？')))
     )
       return;
     if (await run('batch', mode, chosen)) set(null);
   }
+  function toggle(id: string) {
+    set(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id].slice(0, 500));
+  }
   const archived = items.filter((i) => chosen.includes(i.id)).every((i) => i.archived);
   return {
-    bar: items.length > 0 && (
-      <div className="flex justify-end flex-wrap gap-3 text-xs mb-3 items-center">
+    selecting: !!selection,
+    toggle,
+    bar: (items.length > 0 || selection) && (
+      <div className="batch-bar" data-active={!!selection}>
         {selection && (
           <>
-            <button onClick={() => set(chosen.length === ids.length ? [] : ids.slice(0, 500))}>
-              全选 · {chosen.length}
+            <button
+              onClick={() => set(chosen.length === Math.min(ids.length, 500) ? [] : ids.slice(0, 500))}
+            >
+              {chosen.length === Math.min(ids.length, 500) && chosen.length ? '取消全选' : '全选'} ·{' '}
+              {chosen.length}
             </button>
             <button
               disabled={!chosen.length}
@@ -233,16 +278,11 @@ export function useBatch(
     ),
     check: (item: { id: string; title: string }) =>
       selection && (
-        <input
-          aria-label={'选择 ' + item.title}
-          type="checkbox"
-          className="mr-2"
+        <Tick
+          selecting
+          label={'选择 ' + item.title}
           checked={chosen.includes(item.id)}
-          onKeyDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) =>
-            set(e.target.checked ? [...chosen, item.id] : chosen.filter((x) => x !== item.id))
-          }
+          toggle={() => toggle(item.id)}
         />
       ),
   };

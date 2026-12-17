@@ -4,12 +4,14 @@ import { Check, ChevronDown } from 'lucide-react';
 export function Choice<T extends string>({
   label,
   display,
+  icon,
   value,
   options,
   onChange,
 }: {
   label: string;
   display?: string;
+  icon?: React.ReactNode;
   value: T;
   options: readonly { label: string; value: T }[];
   onChange: (value: T) => void;
@@ -41,21 +43,25 @@ export function Choice<T extends string>({
       <button
         ref={trigger}
         type="button"
-        aria-label={label + ' ' + value}
+        aria-label={label + ' ' + (options.find((o) => o.value === value)?.label ?? value)}
         popoverTarget={id}
-        className="inline-flex max-w-full items-center justify-between gap-2 rounded-lg bg-[var(--nota-surface-sub)] hover:bg-[var(--nota-surface-hover)] px-3 py-2 text-[13px] whitespace-nowrap"
+        className="choice-trigger inline-flex max-w-full items-center justify-between gap-2 rounded-lg bg-[var(--nota-surface-sub)] hover:bg-[var(--nota-surface-hover)] px-3 py-2 text-[13px] whitespace-nowrap"
       >
-        <span className="truncate">
-          {display ?? options.find((o) => o.value === value)?.label ?? value}
-        </span>
-        <ChevronDown size={14} />
+        {icon || (
+          <>
+            <span className="truncate">
+              {display ?? options.find((o) => o.value === value)?.label ?? value}
+            </span>
+            <ChevronDown size={14} />
+          </>
+        )}
       </button>
       <div
         id={id}
         popover="auto"
         aria-label={label}
         role="group"
-        className="fixed inset-auto m-0 w-max max-w-[94vw] overflow-y-auto rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] text-[var(--nota-text)] shadow-lg p-1"
+        className="choice-panel fixed inset-auto m-0 w-max max-w-[94vw] overflow-y-auto rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] text-[var(--nota-text)] shadow-lg p-1"
         onToggle={(e) => {
           if (e.newState !== 'open') return;
           const el = e.currentTarget,
@@ -81,7 +87,7 @@ export function Choice<T extends string>({
               onChange(o.value);
             }}
           >
-            {o.label}
+            <span className="truncate">{o.label}</span>
             {value === o.value && <Check size={15} />}
           </button>
         ))}

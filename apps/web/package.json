@@ -11,18 +11,18 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "react": "19",
-    "react-dom": "19",
-    "lucide-react": "0.546",
-    "vite": "7",
-    "@vitejs/plugin-react": "5",
-    "tailwindcss": "4",
+    "@formkit/auto-animate": "^0.11.0",
     "@tailwindcss/vite": "4",
+    "@tanstack/react-query": "5",
     "@types/react": "19",
     "@types/react-dom": "19",
+    "@vitejs/plugin-react": "5",
+    "lucide-react": "0.546",
+    "react": "19",
+    "react-dom": "19",
     "react-router-dom": "7",
-    "@tanstack/react-query": "5",
-    "shared": "workspace:*"
-  },
-  "devDependencies": {}
+    "shared": "workspace:*",
+    "tailwindcss": "4",
+    "vite": "7"
+  }
 }

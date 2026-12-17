@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
-import { ArrowRight, AudioLines, Lock, Mail, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, AudioLines, Eye, EyeOff, Mail, Lock, Moon, Sun } from 'lucide-react';
+import { Button } from './UI';
+import { request } from '../services/api';
 import { ThemeMode, UserAccount } from '../types/nota';
 
 interface AuthViewProps {
@@ -14,107 +16,93 @@ export function AuthView({ accounts, theme, onToggleTheme, onSelectAccount }: Au
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  async function handleSubmit(e) {
+  const [visible, reveal] = useState(false),
+    [busy, setBusy] = useState(false);
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setErrorMsg('');
     try {
       await request('login', { email: emailInput, password: passwordInput, register });
       onSelectAccount('');
     } catch {
+      setBusy(false);
       setErrorMsg('请检查邮箱、密码或注册状态');
     }
   }
 
   return (
-    <div className="min-h-screen bg-[var(--nota-bg)] text-[var(--nota-text)] flex flex-col justify-between px-6 py-8">
-      <header className="max-w-4xl w-full mx-auto flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[var(--nota-accent)] text-[var(--nota-accent-fg)] flex items-center justify-center">
-            <AudioLines className="w-4 h-4" />
-          </div>
-          <span className="text-lg font-semibold tracking-tight">Nota</span>
+    <div className="auth-scene">
+      <header>
+        <div className="wordmark">
+          <AudioLines />
+          Nota
         </div>
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--nota-border)] bg-[var(--nota-surface)] text-xs font-medium text-[var(--nota-text-secondary)] hover:bg-[var(--nota-surface-hover)] transition-colors whitespace-nowrap shrink-0"
-          aria-label="切换主题"
-        >
-          {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-          <span>{theme === 'light' ? '深色模式' : '浅色模式'}</span>
-        </button>
+        <Button tone="quiet" onClick={onToggleTheme} aria-label="切换主题">
+          {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+        </Button>
       </header>
-
-      <main className="max-w-md w-full mx-auto my-10">
-        <div className="mb-8">
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--nota-text)] mb-2">
-            登录 Nota 工作台
-          </h1>
-          <p className="text-sm text-[var(--nota-text-secondary)] leading-relaxed">
-            记录想法，跟进每一个行动。
-          </p>
+      <main className="auth-paper">
+        <div className="auth-wave" aria-hidden="true">
+          {[4, 8, 5, 12, 24, 14, 36, 26, 10, 18, 8, 4, 9, 16, 30, 17, 10, 6, 3].map((height, i) => (
+            <i key={i} style={{ height, animationDelay: i * 38 + 'ms' }} />
+          ))}
         </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="p-5 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] space-y-4"
-        >
-          <div>
-            <label className="block text-xs font-medium text-[var(--nota-text-secondary)] mb-1.5">
-              账户邮箱
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-[var(--nota-text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="email"
-                value={emailInput}
-                onChange={(e) => setEmailInput(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-[var(--nota-border)] bg-[var(--nota-bg)] text-[var(--nota-text)] focus:outline-none focus:border-[var(--nota-accent)]"
-                placeholder="name@nota.app"
-              />
-            </div>
+        <h1>{register ? '创建 Nota 账户' : '登录 Nota'}</h1>
+        <p>记下此刻的想法，跟进接下来的行动。</p>
+        <form onSubmit={handleSubmit}>
+          <label htmlFor="email">邮箱</label>
+          <div className="auth-field">
+            <Mail />
+            <input
+              required
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder="name@example.com"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+            />
           </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[var(--nota-text-secondary)] mb-1.5">
-              密码（至少 8 位）
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-[var(--nota-text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-[var(--nota-border)] bg-[var(--nota-bg)] text-[var(--nota-text)] focus:outline-none focus:border-[var(--nota-accent)]"
-              />
-            </div>
+          <label htmlFor="password">密码</label>
+          <div className="auth-field">
+            <Lock />
+            <input
+              id="password"
+              required
+              minLength={8}
+              type={visible ? 'text' : 'password'}
+              autoComplete={register ? 'new-password' : 'current-password'}
+              placeholder="至少 8 位"
+              value={passwordInput}
+              onChange={(e) => setPasswordInput(e.target.value)}
+            />
+            <button
+              type="button"
+              aria-label={visible ? '隐藏密码' : '显示密码'}
+              onClick={() => reveal(!visible)}
+            >
+              {visible ? <EyeOff /> : <Eye />}
+            </button>
           </div>
-
-          {errorMsg && (
-            <div className="text-xs text-[var(--nota-danger)] bg-[var(--nota-danger-soft)] px-3 py-2 rounded-lg">
-              {errorMsg}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            className="w-full py-2.5 px-4 rounded-lg bg-[var(--nota-accent)] hover:bg-[var(--nota-accent-hover)] text-[var(--nota-accent-fg)] text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
-          >
-            {register ? '注册并进入' : '进入工作台'}
-            <ArrowRight className="w-4 h-4" />
-          </button>
+          {errorMsg && <p role="alert">{errorMsg}</p>}
+          <Button type="submit" disabled={busy}>
+            {busy ? '请稍候…' : register ? '注册并进入' : '进入工作台'}
+            <ArrowRight size={17} />
+          </Button>
         </form>
+        <button
+          className="auth-switch"
+          onClick={() => {
+            setRegister(!register);
+            setErrorMsg('');
+            reveal(false);
+          }}
+        >
+          {register ? '已有账户，去登录' : '注册新账户'}
+        </button>
       </main>
-
-      <footer className="max-w-4xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--nota-text-muted)]">
-        <div className="inline-flex items-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <button onClick={() => setRegister(!register)}>
-            {register ? '已有账户，去登录' : '注册新账户'}
-          </button>
-        </div>
-        <span>Nota 语音便签与行动助手</span>
-      </footer>
     </div>
   );
 }
-import { request } from '../services/api';

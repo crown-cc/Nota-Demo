@@ -1,3 +1,4 @@
+import { Tick, DateTimeField, useConfirm } from './UI';
 import { Assistant } from './Actions';
 import type { Run } from './CalendarView';
 import { OperationUsage } from './Usage';
@@ -69,6 +70,7 @@ export function NoteDetailView({
   onAcceptSuggestion,
   onDismissSuggestion,
 }: NoteDetailViewProps) {
+  const ask = useConfirm();
   const [summary, setSummary] = useState<string | null>(null);
   const [clarifyInput, setClarifyInput] = useState('');
   const [editingTranscript, setEditingTranscript] = useState(false);
@@ -88,6 +90,10 @@ export function NoteDetailView({
 
   if (!note) return null;
 
+  const readable = (v: string) =>
+    v.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g, (x) =>
+      formatDateTimeReadable(x, timezone),
+    );
   const isRunning = ['queued', 'transcribing', 'processing'].includes(note.status);
   const linkedEvents = data.calendar.filter((x) => x.sourceNoteId === note.id);
   const changes = note.agentTrace.filter((s) => s.toolName === 'change_item');
@@ -105,7 +111,7 @@ export function NoteDetailView({
   return (
     <div className="h-full flex flex-col bg-[var(--nota-bg)]">
       {/* Detail Top Bar */}
-      <div className="min-h-12 px-3 md:px-5 py-1 flex-wrap border-b border-[var(--nota-border)] flex items-center justify-between gap-3 shrink-0">
+      <div className="detail-tools min-h-12 px-3 md:px-5 py-1 flex-wrap border-b border-[var(--nota-border)] flex items-center justify-between gap-3 shrink-0">
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--nota-text-muted)] min-w-0">
           <span className="font-mono-tabular truncate">{formatDateFull(note.recordedAt, timezone)}</span>
           <span aria-hidden="true">·</span>
@@ -147,7 +153,9 @@ export function NoteDetailView({
 
           <button
             type="button"
-            onClick={() => onDeleteNote(note.id)}
+            onClick={async () => {
+              if (await ask('永久删除这条便签？')) onDeleteNote(note.id);
+            }}
             className="p-1.5 rounded-md text-[var(--nota-text-muted)] hover:text-[var(--nota-danger)] hover:bg-[var(--nota-danger-soft)]"
             title="删除"
             aria-label="删除"
@@ -170,13 +178,13 @@ export function NoteDetailView({
       </div>
 
       {/* Scrollable Detail Content */}
-      <div className="flex-1 overflow-y-auto px-5 md:px-6 py-5 pb-24 md:pb-10 space-y-6">
+      <div className="detail-content flex-1 overflow-y-auto px-5 md:px-6 py-5 pb-24 md:pb-10 space-y-6">
         <div>
           <h1 className="hidden md:block text-lg md:text-xl font-semibold tracking-tight text-[var(--nota-text)] leading-snug">
             {note.title}
           </h1>
           {note.tags.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2 text-xs text-[var(--nota-text-muted)]">
+            <div className="detail-tags mt-2 flex flex-wrap gap-2 text-xs text-[var(--nota-text-muted)]">
               {note.tags.map((t) => (
                 <span key={t}>#{t}</span>
               ))}
@@ -284,9 +292,10 @@ export function NoteDetailView({
         )}
 
         {/* Audio Player */}
-        {note.audio && <AudioPlayer audio={note.audio} />}
+
         {note.audio && (
-          <div className="text-xs text-[var(--nota-text-muted)]">
+          <div className="audio-section text-xs text-[var(--nota-text-muted)]">
+            <AudioPlayer audio={note.audio} />
             <a href={note.audio.objectUrl + '?download=1'} download={note.audio.fileName}>
               下载原始音频
             </a>
@@ -312,15 +321,17 @@ export function NoteDetailView({
 
         {/* AI Summary & Key Points */}
         <section className="space-y-2.5">
-          <h2 className="text-xs font-semibold text-[var(--nota-text-muted)]">AI 摘要与重点</h2>
-          {!isRunning && note.status !== 'waiting_input' && summary === null && (
-            <button
-              className="text-xs text-[var(--nota-accent)]"
-              onClick={() => setSummary(note.summary || '')}
-            >
-              编辑摘要
-            </button>
-          )}
+          <div className="flex items-center justify-between">
+            <h2>摘要与重点</h2>
+            {!isRunning && note.status !== 'waiting_input' && summary === null && (
+              <button
+                className="text-xs text-[var(--nota-accent)]"
+                onClick={() => setSummary(note.summary || '')}
+              >
+                编辑摘要
+              </button>
+            )}
+          </div>{' '}
           {summary !== null && (
             <form
               className="nota-form"
@@ -348,7 +359,7 @@ export function NoteDetailView({
               引用 · {q.excerpt}
             </button>
           ))}
-          {isRunning && !note.summary ? (
+          {summary !== null ? null : isRunning && !note.summary ? (
             <div className="p-4 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] space-y-2.5 animate-pulse">
               <div className="h-4 bg-[var(--nota-surface-sub)] rounded w-3/4" />
               <div className="h-3.5 bg-[var(--nota-surface-sub)] rounded w-full" />
@@ -361,10 +372,10 @@ export function NoteDetailView({
                   {note.keyPoints.map((pt, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2 text-xs text-[var(--nota-text-secondary)] leading-relaxed"
+                      className="flex items-baseline gap-2 text-xs text-[var(--nota-text-secondary)] leading-relaxed"
                     >
-                      <span className="font-mono-tabular text-[var(--nota-text-muted)] mt-0.5">
-                        0{idx + 1}.
+                      <span className="font-mono-tabular shrink-0 text-[var(--nota-text-muted)]">
+                        {String(idx + 1).padStart(2, '0')}.
                       </span>
                       <span>{pt}</span>
                     </li>
@@ -379,221 +390,208 @@ export function NoteDetailView({
           )}
         </section>
 
-        {/* Executed Actions */}
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold text-[var(--nota-text-muted)]">已实际执行的操作</h2>
-            <span className="text-[11px] text-[var(--nota-text-muted)]">
-              {linkedTodos.length + linkedReminders.length + linkedEvents.length + changes.length} 项
-            </span>
-          </div>
-
-          {linkedTodos.length + linkedReminders.length + linkedEvents.length + changes.length === 0 ? (
-            <div className="p-4 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] text-xs text-[var(--nota-text-muted)]">
-              {isRunning ? '正在整理，执行后会显示在这里。' : '此便签没有执行事项变更。'}
+        {(linkedTodos.length + linkedReminders.length + linkedEvents.length + changes.length > 0 ||
+          isRunning) && (
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold text-[var(--nota-text-muted)]">关联事项</h2>
+              <span className="text-[11px] text-[var(--nota-text-muted)]">
+                {linkedTodos.length + linkedReminders.length + linkedEvents.length + changes.length} 项
+              </span>
             </div>
-          ) : (
-            <div className="rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] divide-y divide-[var(--nota-border)]">
-              {linkedEvents.map((x) => (
-                <a
-                  className="block p-4 text-sm text-[var(--nota-accent)]"
-                  href={
-                    '/?page=calendar&date=' +
-                    new Date(x.startAt).toLocaleDateString('sv-SE', { timeZone: data.user.timezone })
-                  }
-                  key={x.id}
-                >
-                  日程 · {x.title} ·{' '}
-                  {new Date(x.startAt).toLocaleString('zh-CN', { timeZone: data.user.timezone })}
-                  {x.status === 'cancelled' ? ' · 已取消' : ''}
-                </a>
-              ))}
-              {changes.map((step) => (
-                <p key={step.id} className="p-4 text-sm">
-                  {step.resultSummary}
-                </p>
-              ))}
-              {linkedTodos.map((todo) => (
-                <div key={todo.id} className="px-4 py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                    <button
-                      type="button"
-                      aria-pressed={todo.status === 'completed'}
-                      onClick={() => onToggleTodo(todo.id)}
-                      className={`todo-check mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                        todo.status === 'completed'
-                          ? 'bg-[var(--nota-accent)] border-[var(--nota-accent)] text-[var(--nota-accent-fg)]'
-                          : 'border-[var(--nota-border-strong)] hover:border-[var(--nota-accent)]'
-                      }`}
-                      aria-label={todo.status === 'completed' ? '标记待办未完成' : '完成待办'}
-                    >
-                      {todo.status === 'completed' && <Check className="w-3 h-3" />}
-                    </button>
 
-                    <div className="min-w-0 flex-1">
-                      {editingTodoId === todo.id ? (
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            value={todoDraftTitle}
-                            onChange={(e) => setTodoDraftTitle(e.target.value)}
-                            className="flex-1 px-2 py-1 text-xs rounded border border-[var(--nota-accent)] bg-[var(--nota-bg)] text-[var(--nota-text)] focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (todoDraftTitle.trim()) {
-                                onUpdateTodo(todo.id, { title: todoDraftTitle.trim() });
-                              }
-                              setEditingTodoId(null);
-                            }}
-                            className="text-xs text-[var(--nota-accent)] font-medium whitespace-nowrap"
+            {linkedTodos.length + linkedReminders.length + linkedEvents.length + changes.length === 0 ? (
+              <div className="p-4 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] text-xs text-[var(--nota-text-muted)]">
+                {isRunning ? '正在整理，执行后会显示在这里。' : '此便签没有执行事项变更。'}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] divide-y divide-[var(--nota-border)]">
+                {linkedEvents.map((x) => (
+                  <a
+                    className="block p-4 text-sm text-[var(--nota-accent)]"
+                    href={
+                      '/?page=calendar&date=' +
+                      new Date(x.startAt).toLocaleDateString('sv-SE', { timeZone: data.user.timezone })
+                    }
+                    key={x.id}
+                  >
+                    日程 · {x.title} · {formatDateTimeReadable(x.startAt, timezone)}
+                    {x.status === 'cancelled' ? ' · 已取消' : ''}
+                  </a>
+                ))}
+                {changes.map((step) => (
+                  <p key={step.id} className="p-4 text-sm">
+                    {readable(step.resultSummary)}
+                  </p>
+                ))}
+                {linkedTodos.map((todo) => (
+                  <div key={todo.id} className="px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <Tick
+                        label={todo.status === 'completed' ? '取消完成' : '标记完成'}
+                        checked={todo.status === 'completed'}
+                        toggle={() => onToggleTodo(todo.id)}
+                      />
+
+                      <div className="min-w-0 flex-1">
+                        {editingTodoId === todo.id ? (
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={todoDraftTitle}
+                              onChange={(e) => setTodoDraftTitle(e.target.value)}
+                              className="flex-1 px-2 py-1 text-xs rounded border border-[var(--nota-accent)] bg-[var(--nota-bg)] text-[var(--nota-text)] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (todoDraftTitle.trim()) {
+                                  onUpdateTodo(todo.id, { title: todoDraftTitle.trim() });
+                                }
+                                setEditingTodoId(null);
+                              }}
+                              className="text-xs text-[var(--nota-accent)] font-medium whitespace-nowrap"
+                            >
+                              保存
+                            </button>
+                          </div>
+                        ) : (
+                          <div
+                            className={`text-sm ${
+                              todo.status === 'completed'
+                                ? 'line-through text-[var(--nota-text-muted)]'
+                                : 'text-[var(--nota-text)]'
+                            }`}
                           >
-                            保存
-                          </button>
+                            {todo.title}
+                          </div>
+                        )}
+                        <div className="detail-meta text-xs text-[var(--nota-text-muted)] mt-1 flex flex-wrap items-center gap-1.5">
+                          <span>待办</span>
+                          {todo.dueAt && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono-tabular">
+                                截止 {formatDateTimeReadable(todo.dueAt, timezone)}
+                              </span>
+                            </>
+                          )}
                         </div>
-                      ) : (
+                      </div>
+                    </div>
+
+                    {editingTodoId !== todo.id && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingTodoId(todo.id);
+                          setTodoDraftTitle(todo.title);
+                        }}
+                        className="p-1.5 rounded text-[var(--nota-text-muted)] hover:text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)]"
+                        aria-label="编辑待办"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+
+                {linkedReminders.map((rem) => (
+                  <div key={rem.id} className="px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <Clock
+                        className={`w-4 h-4 mt-0.5 shrink-0 ${
+                          rem.status === 'cancelled'
+                            ? 'text-[var(--nota-text-muted)]'
+                            : 'text-[var(--nota-accent)]'
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
                         <div
                           className={`text-sm ${
-                            todo.status === 'completed'
+                            rem.status === 'cancelled'
                               ? 'line-through text-[var(--nota-text-muted)]'
                               : 'text-[var(--nota-text)]'
                           }`}
                         >
-                          {todo.title}
+                          {rem.title}
                         </div>
-                      )}
-                      <div className="text-[11px] text-[var(--nota-text-muted)] mt-0.5 flex items-center gap-1.5">
-                        <span>待办</span>
-                        {todo.dueAt && (
-                          <>
+                        {editingRemId === rem.id ? (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <DateTimeField value={remDraftTime} onChange={setRemDraftTime} />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (remDraftTime) {
+                                  onUpdateReminderTime(rem.id, new Date(remDraftTime).toISOString());
+                                }
+                                setEditingRemId(null);
+                              }}
+                              className="text-xs font-medium text-[var(--nota-accent)] whitespace-nowrap"
+                            >
+                              更新
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingRemId(null)}
+                              className="text-xs text-[var(--nota-text-muted)] whitespace-nowrap"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="detail-meta text-xs text-[var(--nota-text-muted)] mt-1 flex flex-wrap items-center gap-1.5">
+                            <span>提醒</span>
                             <span aria-hidden="true">·</span>
                             <span className="font-mono-tabular">
-                              截止 {formatDateTimeReadable(todo.dueAt, timezone)}
+                              {formatDateTimeReadable(rem.remindAt, timezone)}
                             </span>
-                          </>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {rem.status === 'upcoming'
+                                ? '待触发'
+                                : rem.status === 'triggered'
+                                  ? '已触发'
+                                  : '已取消'}
+                            </span>
+                          </div>
                         )}
                       </div>
                     </div>
-                  </div>
 
-                  {editingTodoId !== todo.id && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingTodoId(todo.id);
-                        setTodoDraftTitle(todo.title);
-                      }}
-                      className="p-1.5 rounded text-[var(--nota-text-muted)] hover:text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)]"
-                      aria-label="编辑待办"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
-
-              {linkedReminders.map((rem) => (
-                <div key={rem.id} className="px-4 py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                    <Clock
-                      className={`w-4 h-4 mt-0.5 shrink-0 ${
-                        rem.status === 'cancelled'
-                          ? 'text-[var(--nota-text-muted)]'
-                          : 'text-[var(--nota-accent)]'
-                      }`}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className={`text-sm ${
-                          rem.status === 'cancelled'
-                            ? 'line-through text-[var(--nota-text-muted)]'
-                            : 'text-[var(--nota-text)]'
-                        }`}
-                      >
-                        {rem.title}
+                    {rem.status === 'upcoming' && editingRemId !== rem.id && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const d = new Date(rem.remindAt);
+                            const localStr = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+                              .toISOString()
+                              .slice(0, 16);
+                            setRemDraftTime(localStr);
+                            setEditingRemId(rem.id);
+                          }}
+                          className="p-1.5 rounded text-[var(--nota-text-muted)] hover:text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)]"
+                          aria-label="调整提醒时间"
+                        >
+                          <Calendar className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onCancelReminder(rem.id)}
+                          className="p-1.5 rounded text-[var(--nota-text-muted)] hover:text-[var(--nota-danger)] hover:bg-[var(--nota-danger-soft)]"
+                          aria-label="取消提醒"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                      {editingRemId === rem.id ? (
-                        <div className="mt-1.5 flex items-center gap-2">
-                          <input
-                            type="datetime-local"
-                            value={remDraftTime}
-                            onChange={(e) => setRemDraftTime(e.target.value)}
-                            className="px-2 py-1 text-xs font-mono-tabular rounded border border-[var(--nota-accent)] bg-[var(--nota-bg)] text-[var(--nota-text)]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (remDraftTime) {
-                                onUpdateReminderTime(rem.id, new Date(remDraftTime).toISOString());
-                              }
-                              setEditingRemId(null);
-                            }}
-                            className="text-xs font-medium text-[var(--nota-accent)] whitespace-nowrap"
-                          >
-                            更新
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditingRemId(null)}
-                            className="text-xs text-[var(--nota-text-muted)] whitespace-nowrap"
-                          >
-                            取消
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="text-[11px] text-[var(--nota-text-muted)] mt-0.5 flex items-center gap-1.5">
-                          <span>提醒</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono-tabular">
-                            {formatDateTimeReadable(rem.remindAt, timezone)} ({rem.timezone})
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            {rem.status === 'upcoming'
-                              ? '待触发'
-                              : rem.status === 'triggered'
-                                ? '已触发'
-                                : '已取消'}
-                          </span>
-                        </div>
-                      )}
-                    </div>
+                    )}
                   </div>
-
-                  {rem.status === 'upcoming' && editingRemId !== rem.id && (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const d = new Date(rem.remindAt);
-                          const localStr = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-                            .toISOString()
-                            .slice(0, 16);
-                          setRemDraftTime(localStr);
-                          setEditingRemId(rem.id);
-                        }}
-                        className="p-1.5 rounded text-[var(--nota-text-muted)] hover:text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)]"
-                        aria-label="调整提醒时间"
-                      >
-                        <Calendar className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onCancelReminder(rem.id)}
-                        className="p-1.5 rounded text-[var(--nota-text-muted)] hover:text-[var(--nota-danger)] hover:bg-[var(--nota-danger-soft)]"
-                        aria-label="取消提醒"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         {/* AI Suggestions */}
         {pendingSuggestions.length > 0 && (
           <section className="space-y-2.5">
@@ -640,70 +638,6 @@ export function NoteDetailView({
           {!isRunning && note.status !== 'waiting_input' && (
             <Assistant notes={data.notes} parent={note} open={open} run={run} />
           )}
-          <h2 className="text-xs font-semibold text-[var(--nota-text-muted)]">Agent 执行轨迹</h2>
-          {note.agentTrace.length === 0 ? (
-            <div className="p-4 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] text-xs text-[var(--nota-text-muted)]">
-              尚无轨迹记录。
-            </div>
-          ) : (
-            <div className="p-4 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] space-y-3.5">
-              {note.agentTrace.map((step, index) => {
-                const isLast = index === note.agentTrace.length - 1;
-                return (
-                  <div key={step.id} className="relative flex gap-3">
-                    {!isLast && (
-                      <div
-                        className="absolute left-[9px] top-6 bottom-[-14px] w-px bg-[var(--nota-border)]"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <div className="mt-0.5 shrink-0">
-                      {step.status === 'running' ? (
-                        <Loader2 className="w-[18px] h-[18px] text-[var(--nota-accent)] animate-spin" />
-                      ) : step.status === 'waiting' ? (
-                        <HelpCircle className="w-[18px] h-[18px] text-[var(--nota-warn)]" />
-                      ) : step.status === 'failed' ? (
-                        <XCircle className="w-[18px] h-[18px] text-[var(--nota-danger)]" />
-                      ) : (
-                        <CheckCircle2 className="w-[18px] h-[18px] text-[var(--nota-success)]" />
-                      )}
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                          <span className="text-xs font-medium text-[var(--nota-text)]">
-                            {step.label}
-                          </span>
-                          {step.toolName && (
-                            <code className="text-[11px] font-mono-tabular text-[var(--nota-text-secondary)]">
-                              {step.toolName}
-                            </code>
-                          )}
-                        </div>
-                        {typeof step.durationMs === 'number' && (
-                          <span className="text-[11px] font-mono-tabular text-[var(--nota-text-muted)] shrink-0">
-                            {step.durationMs}ms
-                          </span>
-                        )}
-                      </div>
-                      {step.paramsSummary && (
-                        <div className="mt-1 text-[11px] font-mono-tabular text-[var(--nota-text-muted)] break-all bg-[var(--nota-surface-sub)] px-2.5 py-1.5 rounded-md">
-                          {step.paramsSummary}
-                        </div>
-                      )}
-                      {step.resultSummary && (
-                        <div className="mt-1 text-xs text-[var(--nota-text-secondary)]">
-                          {step.resultSummary}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          {note.lastOperationId && <OperationUsage uid={note.userId} id={note.lastOperationId} />}
         </section>
 
         {/* Raw Text / Transcript */}
@@ -768,6 +702,76 @@ export function NoteDetailView({
               {note.editedTranscript || note.transcript || note.rawText || '暂无转写文本'}
             </div>
           )}
+        </section>
+        <section className="operation-info">
+          <h2 className="font-semibold">处理详情</h2>{' '}
+          <details className="trace-log" open={isRunning}>
+            <summary>Agent 执行轨迹 · {note.agentTrace.length} 步</summary>
+            {note.agentTrace.length === 0 ? (
+              <div className="p-4 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] text-xs text-[var(--nota-text-muted)]">
+                尚无轨迹记录。
+              </div>
+            ) : (
+              <div className="p-4 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] space-y-3.5">
+                {note.agentTrace.map((step, index) => {
+                  const isLast = index === note.agentTrace.length - 1;
+                  return (
+                    <div key={step.id} className="relative flex gap-3">
+                      {!isLast && (
+                        <div
+                          className="absolute left-[9px] top-6 bottom-[-14px] w-px bg-[var(--nota-border)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <div className="mt-0.5 shrink-0">
+                        {step.status === 'running' ? (
+                          <Loader2 className="w-[18px] h-[18px] text-[var(--nota-accent)] animate-spin" />
+                        ) : step.status === 'waiting' ? (
+                          <HelpCircle className="w-[18px] h-[18px] text-[var(--nota-warn)]" />
+                        ) : step.status === 'failed' ? (
+                          <XCircle className="w-[18px] h-[18px] text-[var(--nota-danger)]" />
+                        ) : (
+                          <CheckCircle2 className="w-[18px] h-[18px] text-[var(--nota-success)]" />
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                            <span className="text-xs font-medium text-[var(--nota-text)]">
+                              {step.label}
+                            </span>
+                            {step.toolName && (
+                              <code className="text-[11px] font-mono-tabular text-[var(--nota-text-secondary)]">
+                                {step.toolName}
+                              </code>
+                            )}
+                          </div>
+                          {typeof step.durationMs === 'number' && (
+                            <span className="text-[11px] font-mono-tabular text-[var(--nota-text-muted)] shrink-0">
+                              {step.durationMs}ms
+                            </span>
+                          )}
+                        </div>
+                        {step.paramsSummary && (
+                          <details className="trace-params">
+                            <summary>查看参数</summary>
+                            <pre>{step.paramsSummary}</pre>
+                          </details>
+                        )}
+                        {step.resultSummary && (
+                          <div className="mt-1 text-xs text-[var(--nota-text-secondary)]">
+                            {readable(step.resultSummary)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </details>
+          {note.lastOperationId && <OperationUsage uid={note.userId} id={note.lastOperationId} />}
         </section>
       </div>
     </div>

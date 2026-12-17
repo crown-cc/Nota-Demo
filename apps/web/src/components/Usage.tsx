@@ -19,15 +19,7 @@ const num = (n: string | null) => (n == null ? '未知' : Number(n).toLocaleStri
 const tokens = (v: { tokens: string | null; unknown_calls: number }) =>
   num(v.tokens) + (v.unknown_calls && v.tokens != null ? ' + 未知' : '');
 const seconds = (ms: string) => (ms == null ? '未知' : (Number(ms) / 1000).toFixed(2) + ' 秒');
-export function OperationUsage({
-  uid,
-  id,
-  title = '本次 AI 消耗',
-}: {
-  uid: string;
-  id: string;
-  title?: string;
-}) {
+export function OperationUsage({ uid, id }: { uid: string; id: string }) {
   const [open, setOpen] = useState(false);
   const { data: d, isError } = useQuery<UsageDetail>({
     queryKey: [uid, 'usage', id],
@@ -36,8 +28,8 @@ export function OperationUsage({
     retry: false,
   });
   return (
-    <details className={panel} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="cursor-pointer font-medium text-[var(--nota-text)]">{title}</summary>
+    <details className="operation-usage" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-medium text-[var(--nota-text)]">本次 AI 消耗</summary>
       {open &&
         (!d ? (
           <p>{isError ? '暂无可用统计' : '正在读取…'}</p>
@@ -94,7 +86,7 @@ export function OperationUsage({
 }
 export function Usage({ uid }: { uid: string }) {
   const [days, setDays] = useState(7);
-  const [limit, more] = useState(5);
+
   const { data, isError } = useQuery<UsageSummary>({
     queryKey: [uid, 'usage'],
     queryFn: () => request('usage'),
@@ -107,8 +99,8 @@ export function Usage({ uid }: { uid: string }) {
     <section className="space-y-3">
       <h2 className="text-sm font-medium">AI 使用统计</h2>
       <div className={panel}>
-        <div className="grid grid-cols-[auto_auto_1fr_auto] gap-x-2 gap-y-3 tabular-nums text-right mb-4 items-baseline">
-          <span />
+        <div className="usage-totals grid gap-x-2 gap-y-3 tabular-nums text-right mb-4 items-baseline">
+          <span className={muted}>周期</span>
           <span className={muted}>操作</span>
           <span className={muted}>Token</span>
           <span className={muted}>预估费用</span>
@@ -159,38 +151,21 @@ export function Usage({ uid }: { uid: string }) {
           <span>{days - 1} 天前</span>
           <span>今天</span>
         </div>
-        {data.groups.map((g) => (
-          <p key={g.kind + g.model} className="mt-3 leading-relaxed text-[var(--nota-text-secondary)]">
-            <span className="block font-medium text-[var(--nota-text)]">
-              {kinds[g.kind]} · {g.model}
-            </span>{' '}
-            {g.calls} 次请求 · {tokens(g)} Token · {amount(g.cost, g.currency)}
+        <details className="usage-models">
+          <summary>模型与费用明细</summary>
+          {data.groups.map((g) => (
+            <p key={g.kind + g.model} className="mt-3 leading-relaxed text-[var(--nota-text-secondary)]">
+              <span className="block font-medium text-[var(--nota-text)]">
+                {kinds[g.kind]} · {g.model}
+              </span>{' '}
+              {g.calls} 次请求 · {tokens(g)} Token · {amount(g.cost, g.currency)}
+            </p>
+          ))}
+          <p className={'mt-3 ' + muted}>
+            按北京时间统计发起模型请求的操作，独立于每日额度。费用仅为估算，优惠与实际账单以供应商为准。
           </p>
-        ))}
-        <p className={'mt-3 ' + muted}>
-          按北京时间统计发起模型请求的操作，独立于每日额度。费用仅为估算，优惠与实际账单以供应商为准。
-        </p>
+        </details>
       </div>
-      {data.operations.slice(0, limit).map((o) => (
-        <OperationUsage
-          key={o.operation}
-          uid={uid}
-          id={o.operation}
-          title={
-            new Date(o.started).toLocaleDateString() +
-            ' · ' +
-            (o.title || '已删除记录') +
-            ' · ' +
-            tokens(o) +
-            ' Token'
-          }
-        />
-      ))}
-      {limit < data.operations.length && (
-        <button className="text-xs" onClick={() => more(limit + 10)}>
-          查看更多
-        </button>
-      )}
     </section>
   );
 }

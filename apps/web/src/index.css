@@ -1,86 +1,15 @@
 @import 'tailwindcss';
+
+@import './theme.css';
+@import './controls.css';
+@import './workspace.css';
 @custom-variant dark (&:where(.dark, .dark *));
-
-:root {
-  color-scheme: light;
-  --nota-bg: #f6f7f7;
-  --nota-surface: #ffffff;
-  --nota-surface-sub: #f5f5f5;
-  --nota-surface-hover: #eeeeee;
-  --nota-active-nav: #e7e7e7;
-  --nota-border: rgba(0, 0, 0, 0.065);
-  --nota-border-strong: rgba(0, 0, 0, 0.17);
-  --nota-text: #333333;
-  --nota-menu: #141414;
-  --nota-caption: #969696;
-  --nota-text-secondary: #606060;
-  --nota-text-muted: #737373;
-  --nota-accent: #307959;
-  --nota-accent-hover: #25845a;
-  --nota-accent-soft: rgba(46, 155, 107, 0.08);
-  --nota-accent-fg: #ffffff;
-  --nota-cta: var(--nota-accent);
-  --nota-cta-hover: #11643e;
-  --nota-cta-fg: #ffffff;
-  --nota-warn: #b45309;
-  --nota-warn-soft: rgba(180, 83, 9, 0.08);
-  --nota-danger: #b91c1c;
-  --nota-danger-soft: rgba(185, 28, 28, 0.08);
-  --nota-success: #307959;
-  --nota-success-soft: rgba(46, 155, 107, 0.08);
-  --nota-heat-0: #efefef;
-  --nota-heat-1: #bcead1;
-  --nota-heat-2: #76d1a2;
-  --nota-heat-3: #30b376;
-}
-
-.dark {
-  color-scheme: dark;
-  --nota-bg: #1b1c1c;
-  --nota-surface: #252726;
-  --nota-surface-sub: #202020;
-  --nota-surface-hover: #303030;
-  --nota-active-nav: #383838;
-  --nota-border: rgba(255, 255, 255, 0.065);
-  --nota-border-strong: rgba(255, 255, 255, 0.14);
-  --nota-text: #dddddd;
-  --nota-menu: #e6e6e6;
-  --nota-caption: #969696;
-  --nota-text-secondary: #bbbbbb;
-  --nota-text-muted: #aaaaaa;
-  --nota-accent: #83bfa3;
-  --nota-accent-hover: #91d3b2;
-  --nota-accent-soft: rgba(118, 196, 160, 0.13);
-  --nota-accent-fg: #0d1612;
-  --nota-cta: var(--nota-accent);
-  --nota-cta-hover: var(--nota-accent-hover);
-  --nota-cta-fg: #1b1c1c;
-  --nota-warn: #f59e0b;
-  --nota-warn-soft: rgba(245, 158, 11, 0.12);
-  --nota-danger: #f87171;
-  --nota-danger-soft: rgba(248, 113, 113, 0.12);
-  --nota-success: #83bfa3;
-  --nota-success-soft: rgba(71, 158, 120, 0.13);
-  --nota-heat-0: rgba(255, 255, 255, 0.07);
-  --nota-heat-1: rgba(71, 158, 120, 0.3);
-  --nota-heat-2: rgba(71, 158, 120, 0.58);
-  --nota-heat-3: rgba(71, 158, 120, 0.9);
-}
-
 @layer base {
   html,
   body {
     background-color: var(--nota-bg);
     color: var(--nota-text);
-    font-family:
-      'Plus Jakarta Sans',
-      'Noto Sans SC',
-      -apple-system,
-      BlinkMacSystemFont,
-      'PingFang SC',
-      'Hiragino Sans GB',
-      'Microsoft YaHei',
-      sans-serif;
+    font-family: var(--nota-font);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
@@ -108,13 +37,13 @@
   textarea:focus-visible,
   summary:focus-visible,
   button:focus-visible {
-    outline: 2px solid var(--nota-accent);
+    outline: 2px solid var(--nota-border-strong);
     outline-offset: 2px;
   }
 }
 
 .font-mono-tabular {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--nota-font);
   font-variant-numeric: tabular-nums;
 }
 
@@ -242,8 +171,8 @@
   cursor: default;
 }
 .nota-shell :is(button, summary, a):focus-visible {
-  outline: 2px solid var(--nota-accent);
-  outline-offset: 1px;
+  outline: 2px solid var(--nota-border-strong);
+  outline-offset: 3px;
 }
 ::selection {
   background: color-mix(in srgb, var(--nota-accent) 24%, transparent);
@@ -263,9 +192,7 @@
   .nota-shell main {
     overflow-y: auto;
   }
-  .nota-shell main button:not(.rounded-full) {
-    min-height: 36px;
-  }
+
   .nota-shell main :is(input, textarea) {
     min-width: 0;
   }
@@ -276,7 +203,7 @@
     white-space: pre-wrap;
   }
   .nota-shell main [class*='pb-24'] {
-    padding-bottom: 1.5rem;
+    padding-bottom: calc(86px + env(safe-area-inset-bottom));
   }
 }
 .account-card,
@@ -356,21 +283,6 @@
   padding: 16px;
   transition: box-shadow 0.15s;
 }
-.idea.peach {
-  --tint: #dc7955;
-}
-.idea.gold {
-  --tint: #c58a24;
-}
-.idea.blue {
-  --tint: #548fd7;
-}
-.idea.violet {
-  --tint: #9472da;
-}
-.idea.rose {
-  --tint: #ce728d;
-}
 .idea svg {
   color: var(--tint);
   margin-bottom: 6px;
@@ -386,15 +298,6 @@
 }
 .idea:hover {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 35%, transparent);
-}
-.nota-shell main button.todo-check {
-  min-height: 0;
-  position: relative;
-}
-.todo-check::before {
-  content: '';
-  position: absolute;
-  inset: -10px;
 }
 @media (max-width: 360px) {
   .section-tabs {
@@ -431,7 +334,7 @@
   padding: 18px;
   font-size: 14px;
 }
-.nota-form :is(input, select, textarea) {
+.nota-form :is(input:not([type='hidden']), textarea) {
   display: block;
   width: 100%;
   min-width: 0;
@@ -448,5 +351,5 @@
   border-radius: 16px;
 }
 .nota-modal::backdrop {
-  background: #1116;
+  background: var(--nota-scrim);
 }

@@ -1,8 +1,10 @@
+import { useAutoAnimate } from '@formkit/auto-animate/react';
+import { QuickAdd, Tick, DateTimeField, useConfirm } from './UI';
 import { useBatch } from './Actions';
 import type { Run } from './CalendarView';
 import { Choice } from './Choice';
 import React, { useMemo, useState } from 'react';
-import { Bot, Calendar, Check, CheckSquare, Edit3, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { Bot, Calendar, Check, CheckSquare, Edit3, ExternalLink, Trash2 } from 'lucide-react';
 import { TodoItem } from '../types/nota';
 import {
   buildTodayAtHour,
@@ -18,7 +20,7 @@ interface TodosViewProps {
   run: Run;
   todos: TodoItem[];
   timezone: string;
-  onCreateTodo: (title: string, dueAt?: string) => void;
+  onCreateTodo: (title: string, dueAt?: string) => Promise<unknown>;
   onToggleTodo: (todoId: string) => void;
   onUpdateTodo: (todoId: string, patch: Partial<Pick<TodoItem, 'title' | 'dueAt'>>) => void;
   onDeleteTodo: (todoId: string) => void;
@@ -35,8 +37,9 @@ export function TodosView({
   onDeleteTodo,
   onJumpToNote,
 }: TodosViewProps) {
+  const ask = useConfirm();
   const [activeTab, setActiveTab] = useState<TodoTab>('all');
-  const [newTitle, setNewTitle] = useState('');
+
   const [newDuePreset, setNewDuePreset] = useState<'today' | 'tomorrow' | 'none'>('today');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -62,18 +65,14 @@ export function TodosView({
     };
   }, [todos]);
 
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = newTitle.trim();
-    if (!trimmed) return;
+  const handleAdd = (trimmed: string) => {
     const dueAt =
       newDuePreset === 'today'
         ? buildTodayAtHour(18, 0)
         : newDuePreset === 'tomorrow'
           ? buildTomorrowAtHour(18, 0)
           : undefined;
-    onCreateTodo(trimmed, dueAt);
-    setNewTitle('');
+    return onCreateTodo(trimmed, dueAt);
   };
 
   const startEdit = (todo: TodoItem) => {
@@ -91,7 +90,7 @@ export function TodosView({
     if (editTitle.trim()) {
       onUpdateTodo(todoId, {
         title: editTitle.trim(),
-        dueAt: editDate ? new Date(editDate).toISOString() : undefined,
+        dueAt: editDate ? new Date(editDate).toISOString() : null,
       });
     }
     setEditingId(null);
@@ -105,6 +104,7 @@ export function TodosView({
   ];
 
   const batch = useBatch(filteredTodos, 'todos', run);
+  const [list] = useAutoAnimate<HTMLDivElement>({ duration: 210 });
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[var(--nota-bg)]">
       <div className="max-w-[668px] mx-auto px-3 sm:px-6 pt-3 pb-24 md:pb-12">
@@ -114,7 +114,7 @@ export function TodosView({
               待办管理
             </h1>
             <p className="text-xs text-[var(--nota-text-muted)] mt-0.5">
-              集中查看便签里的行动，也可以手动添加。
+              {counts.all ? `还有 ${counts.all} 件事待完成` : '今天，想完成什么？'}
             </p>
           </div>
         </div>
@@ -140,43 +140,20 @@ export function TodosView({
         </div>
 
         {/* Quick Manual Add Row */}
-        <form
-          onSubmit={handleAdd}
-          className="mb-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2.5 rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)]"
-        >
-          <div className="flex items-center gap-2 flex-1 px-1">
-            <Plus className="w-4 h-4 text-[var(--nota-text-muted)] shrink-0" />
-            <input
-              type="text"
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="新增手动待办事项..."
-              className="flex-1 bg-transparent text-sm text-[var(--nota-text)] placeholder:text-[var(--nota-caption)] focus:outline-none"
-            />
-          </div>
-          <div className="flex items-center justify-between sm:justify-end gap-2">
-            <Choice<typeof newDuePreset>
-              label="截止日期"
-              value={newDuePreset}
-              options={
-                [
-                  { value: 'today', label: '今天 18:00' },
-                  { value: 'tomorrow', label: '明天 18:00' },
-                  { value: 'none', label: '无截止时间' },
-                ] as const
-              }
-              onChange={setNewDuePreset}
-            />
-            <button
-              type="submit"
-              disabled={!newTitle.trim()}
-              className="px-3.5 py-1.5 rounded-lg bg-[var(--nota-cta)] hover:bg-[var(--nota-cta-hover)] disabled:opacity-40 text-[var(--nota-cta-fg)] text-xs font-medium transition-colors whitespace-nowrap"
-            >
-              添加
-            </button>
-          </div>
-        </form>
-
+        <QuickAdd kind="待办" create={handleAdd}>
+          <Choice<typeof newDuePreset>
+            label="截止日期"
+            value={newDuePreset}
+            options={
+              [
+                { value: 'today', label: '今天 18:00' },
+                { value: 'tomorrow', label: '明天 18:00' },
+                { value: 'none', label: '无截止时间' },
+              ] as const
+            }
+            onChange={setNewDuePreset}
+          />
+        </QuickAdd>
         {/* Clean High-Density Task List */}
         {batch.bar}
         {filteredTodos.length === 0 ? (
@@ -186,29 +163,32 @@ export function TodosView({
             <p className="text-xs text-[var(--nota-text-muted)]">在便签里写下计划，或在上方直接添加。</p>
           </div>
         ) : (
-          <div className="rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] divide-y divide-[var(--nota-border)]">
+          <div
+            ref={list}
+            className="rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] divide-y divide-[var(--nota-border)]"
+          >
             {filteredTodos.map((todo) => {
-              const isEditing = editingId === todo.id;
+              const isEditing = !batch.selecting && editingId === todo.id;
               return (
                 <div
                   key={todo.id}
-                  className="group px-4 py-3 flex items-start justify-between gap-3 hover:bg-[var(--nota-surface-sub)]/50 transition-colors"
+                  data-selecting={batch.selecting}
+                  onClick={(e) => {
+                    if (batch.selecting && !(e.target as HTMLElement).closest('button,input'))
+                      batch.toggle(todo.id);
+                  }}
+                  className="task-row group px-4 py-3 flex items-start justify-between gap-3 hover:bg-[var(--nota-surface-sub)]/50 transition-colors"
                 >
-                  {batch.check(todo)}
                   <div className="flex items-start gap-3 flex-1 min-w-0">
-                    <button
-                      type="button"
-                      aria-pressed={todo.status === 'completed'}
-                      onClick={() => onToggleTodo(todo.id)}
-                      className={`todo-check mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                        todo.status === 'completed'
-                          ? 'bg-[var(--nota-accent)] border-[var(--nota-accent)] text-[var(--nota-accent-fg)]'
-                          : 'border-[var(--nota-border-strong)] hover:border-[var(--nota-accent)]'
-                      }`}
-                      aria-label={todo.status === 'completed' ? '取消完成' : '标记完成'}
-                    >
-                      {todo.status === 'completed' && <Check className="w-3 h-3" />}
-                    </button>
+                    {batch.selecting ? (
+                      batch.check(todo)
+                    ) : (
+                      <Tick
+                        label={todo.status === 'completed' ? '取消完成' : '标记完成'}
+                        checked={todo.status === 'completed'}
+                        toggle={() => onToggleTodo(todo.id)}
+                      />
+                    )}
 
                     <div className="flex-1 min-w-0">
                       {isEditing ? (
@@ -220,12 +200,7 @@ export function TodosView({
                             className="w-full px-2.5 py-1.5 text-sm rounded-lg border border-[var(--nota-accent)] bg-[var(--nota-bg)] text-[var(--nota-text)] focus:outline-none"
                           />
                           <div className="flex flex-wrap items-center gap-2">
-                            <input
-                              type="datetime-local"
-                              value={editDate}
-                              onChange={(e) => setEditDate(e.target.value)}
-                              className="px-2 py-1 text-xs font-mono-tabular rounded border border-[var(--nota-border)] bg-[var(--nota-bg)] text-[var(--nota-text)]"
-                            />
+                            <DateTimeField clearable value={editDate} onChange={setEditDate} />
                             <button
                               type="button"
                               onClick={() => saveEdit(todo.id)}
@@ -273,11 +248,10 @@ export function TodosView({
 
                             {todo.sourceNoteId && todo.sourceNoteTitle && (
                               <>
-                                <span aria-hidden="true">·</span>
                                 <button
                                   type="button"
                                   onClick={() => onJumpToNote(todo.sourceNoteId!)}
-                                  className="inline-flex items-center gap-1 text-[var(--nota-text-secondary)] hover:text-[var(--nota-accent)] hover:underline truncate max-w-[240px]"
+                                  className="source-link"
                                 >
                                   <span className="truncate">来自「{todo.sourceNoteTitle}」</span>
                                   <ExternalLink className="w-3 h-3 shrink-0" />
@@ -290,7 +264,7 @@ export function TodosView({
                     </div>
                   </div>
 
-                  {!isEditing && (
+                  {!batch.selecting && !isEditing && (
                     <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                       <button
                         type="button"
@@ -302,7 +276,9 @@ export function TodosView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteTodo(todo.id)}
+                        onClick={async () => {
+                          if (await ask('永久删除这条待办？')) onDeleteTodo(todo.id);
+                        }}
                         className="p-1.5 rounded text-[var(--nota-text-muted)] hover:text-[var(--nota-danger)] hover:bg-[var(--nota-danger-soft)]"
                         aria-label="删除待办"
                       >

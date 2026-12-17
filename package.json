@@ -7,6 +7,7 @@
     "lint": "pnpm typecheck && prettier --check apps/backend/src packages/shared apps/web/src",
     "typecheck": "tsc -p apps/web && tsc -p apps/backend",
     "test:browser": "node tests/voice.mjs",
+    "test:ui": "node tests/ui.mjs",
     "test:live": "node tests/browser.mjs",
     "evaluate": "tsx apps/backend/scripts/eval.ts"
   },

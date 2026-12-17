@@ -267,7 +267,7 @@ export function RecorderStudio({
       : 'p-4 rounded-xl bg-[var(--nota-surface)] border border-[var(--nota-accent)]/40 animate-nota-in';
 
   return (
-    <div className={containerCls}>
+    <div className={'studio ' + containerCls}>
       {recordedUrl && (
         <audio
           ref={previewAudioRef}

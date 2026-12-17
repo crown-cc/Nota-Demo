@@ -1,3 +1,4 @@
+import { Drawer } from './UI';
 import { Bell, CheckCheck, ExternalLink, Sparkles, X } from 'lucide-react';
 import { NotificationItem } from '../types/nota';
 import { formatDateTimeReadable } from '../utils/date';
@@ -21,23 +22,11 @@ export function NotificationDrawer({
   onMarkAllRead,
   onJumpToNote,
 }: NotificationDrawerProps) {
-  if (!open) return null;
-
   const unreadCount = notifications.filter((n) => !n.readAt).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div
-        className="fixed inset-0 bg-black/30 backdrop-blur-[1px]"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <div
-        role="dialog"
-        aria-label="通知中心"
-        className="relative z-10 w-full max-w-md h-full bg-[var(--nota-surface)] border-l border-[var(--nota-border)] flex flex-col animate-nota-in"
-      >
+    <Drawer open={open} side="right" title="通知中心" onClose={onClose}>
+      <div className="notice-panel relative z-10 w-full max-w-md h-full bg-[var(--nota-surface)] border-l border-[var(--nota-border)] flex flex-col animate-slide-in-right">
         <div className="h-14 px-5 border-b border-[var(--nota-border)] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Bell className="w-4 h-4 text-[var(--nota-accent)]" />
@@ -139,6 +128,6 @@ export function NotificationDrawer({
           )}
         </div>
       </div>
-    </div>
+    </Drawer>
   );
 }

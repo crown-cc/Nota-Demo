@@ -2,18 +2,7 @@ import { Plan, PushSettings } from './Actions';
 import type { Run } from './CalendarView';
 import { Choice } from './Choice';
 import { Usage } from './Usage';
-import {
-  Globe,
-  UserRound,
-  Palette,
-  Check,
-  Info,
-  LogOut,
-  Moon,
-  RotateCcw,
-  Sun,
-  Users,
-} from 'lucide-react';
+import { Globe, UserRound, Palette, Info, LogOut, Moon, RotateCcw, Sun, Users } from 'lucide-react';
 import { QuotaState, ThemeMode, UserAccount } from '../types/nota';
 
 interface SettingsViewProps {
@@ -52,7 +41,7 @@ export function SettingsView({
   const pct = quota.isUnlimited ? 100 : Math.min(100, Math.round((usedTotal / quota.limit) * 100));
 
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-[var(--nota-bg)]">
+    <div className="settings-scroll flex-1 h-full overflow-y-auto bg-[var(--nota-bg)]">
       <div className="max-w-[668px] mx-auto px-4 sm:px-6 pt-2 pb-10 space-y-6">
         <h1 className="hidden md:block text-[15px] leading-9 font-semibold">设置与账户</h1>
         <section className="account-card">
@@ -130,112 +119,31 @@ export function SettingsView({
           </div>
         </section>
         <Usage uid={user.id} />
-        <details className="rounded-xl bg-[var(--nota-surface)] p-4 text-sm">
+        <details className="plan-guide rounded-xl bg-[var(--nota-surface)] p-4 text-sm">
           <summary className="font-medium">额度规则与方案权益</summary>
-
-          <div className="rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] p-5 space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-semibold text-[var(--nota-text)]">
-                  当前方案 · {quota.isUnlimited ? 'Pro' : 'Free 个人版'}
-                </div>
-                <div className="text-xs text-[var(--nota-text-muted)] mt-0.5">
-                  计费日 {quota.bucketDay}（Asia/Shanghai 每日 00:00 自动重置）
-                </div>
-              </div>
-              <div className="text-right whitespace-nowrap shrink-0">
-                <div className="text-lg font-mono-tabular font-semibold text-[var(--nota-text)]">
-                  {quota.isUnlimited ? '不限次数' : usedTotal + ' / ' + quota.limit}
-                </div>
-                <div className="text-[11px] text-[var(--nota-text-muted)]">
-                  {quota.isUnlimited ? '模拟订阅中' : '今日剩余 ' + remaining + ' 次'}
-                </div>
-              </div>
+          <div className="plan-body">
+            <div>
+              <strong>Free</strong>
+              <span>每天 {quota.limit} 次</span>
             </div>
-
-            <div className="w-full h-2 rounded-full bg-[var(--nota-surface-sub)] overflow-hidden">
-              <div
-                className="h-full bg-[var(--nota-accent)] transition-all duration-300"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
-              <div className="p-3 rounded-lg bg-[var(--nota-surface-sub)]">
-                <div className="text-[var(--nota-text-muted)] mb-0.5">Free 已提交消耗</div>
-                <div className="font-mono-tabular font-semibold text-[var(--nota-text)]">
-                  {quota.used} 次
-                </div>
-              </div>
-              <div className="p-3 rounded-lg bg-[var(--nota-surface-sub)]">
-                <div className="text-[var(--nota-text-muted)] mb-0.5">处理中预占</div>
-                <div className="font-mono-tabular font-semibold text-[var(--nota-text)]">
-                  {quota.reserved} 次
-                </div>
-              </div>
-              <div className="p-3 rounded-lg bg-[var(--nota-surface-sub)]">
-                <div className="text-[var(--nota-text-muted)] mb-0.5">计次规则</div>
-                <div className="text-[var(--nota-text)]">澄清续接不重复扣次</div>
-              </div>
-            </div>
-
-            <p className="text-xs text-[var(--nota-text-muted)] leading-relaxed">
-              Free 方案发起 AI 便签整理、助手对话或历史问答计 1
-              次额度；查看、编辑、完成待办与接收提醒不计次。若任务未产生有效结果而失败，系统自动释放预占额度。
+            <p>
+              便签整理、助手对话和历史问答每次使用 1
+              次额度。补充澄清不重复计次，未产生有效结果的失败任务会释放额度。
             </p>
-          </div>
-
-          {/* Pro Tier Comparison (Informational Only, No Fake Payment) */}
-          <div className="rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] p-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[var(--nota-border)]">
-              <div>
-                <div className="text-sm font-semibold text-[var(--nota-text)]">Nota Pro 权益对比</div>
-                <div className="text-xs text-[var(--nota-text-muted)] mt-0.5">
-                  适合高频语音记录与深度历史检索用户（仅模拟订阅，不产生费用）
-                </div>
-              </div>
-              <div className="text-base font-mono-tabular font-semibold text-[var(--nota-text)] whitespace-nowrap">
-                $6.99 / 月
-              </div>
+            {!quota.isUnlimited && (
+              <p>
+                今日已用 {quota.used} 次 · 处理中 {quota.reserved} 次 · 北京时间零点重置
+              </p>
+            )}
+            <div>
+              <strong>Nota Pro</strong>
+              <span>$6.99 / 月</span>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 text-xs">
-              <div className="space-y-2">
-                <div className="font-semibold text-[var(--nota-text)]">Free</div>
-                <ul className="space-y-1.5 text-[var(--nota-text-secondary)]">
-                  <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[var(--nota-text-muted)]" />
-                    <span>每日 10 次 AI 整理与历史问答</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[var(--nota-text-muted)]" />
-                    <span>不限次保存原文、编辑待办与站内提醒</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[var(--nota-text-muted)]" />
-                    <span>完整 Agent 执行轨迹溯源</span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="space-y-2">
-                <div className="font-semibold text-[var(--nota-text)]">Pro 会员权益</div>
-                <ul className="space-y-1.5 text-[var(--nota-text-secondary)]">
-                  <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[var(--nota-accent)]" />
-                    <span>无限次语音转写、AI 整理与历史问答</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[var(--nota-accent)]" />
-                    <span>模拟订阅可随时取消</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[var(--nota-accent)]" />
-                    <span>恢复 Free 后保留历史数据</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
+            <p>
+              语音转写、便签整理、助手对话和历史问答不限次数。仅模拟订阅，不扣费，随时恢复 Free
+              并保留历史数据。
+            </p>
+            <p>两种方案均可不限次保存原文、编辑待办、接收站内提醒和查看执行轨迹。</p>
           </div>
         </details>
         <button

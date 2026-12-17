@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import {
   CalendarDays,
-  Sparkles,
   Bell,
   CheckSquare,
   Clock,
   Hash,
   Inbox,
   Moon,
+  X,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -103,13 +103,12 @@ export function SidebarContent({
     { id: 'todos', label: '待办管理', icon: CheckSquare, count: pendingTodoCount },
     { id: 'reminders', label: '提醒中心', icon: Clock, count: upcomingReminderCount },
     { id: 'calendar', label: '日历', icon: CalendarDays },
-    { id: 'assistant', label: 'AI 助手', icon: Sparkles },
     { id: 'query', label: '历史问答', icon: Search },
     { id: 'settings', label: '设置与账户', icon: Settings },
   ];
 
   return (
-    <div className="flex flex-col h-full select-none">
+    <div className="sidebar-body flex flex-col h-full select-none">
       {/* Top User Row (flomo-inspired calm header) */}
       <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-2">
         <button
@@ -120,6 +119,7 @@ export function SidebarContent({
           }}
           className="flex items-center gap-2 min-w-0 text-left hover:opacity-80 transition-opacity"
         >
+          <span className="profile-initial">{Array.from(user.name)[0]}</span>
           <span className="text-sm font-semibold text-[var(--nota-menu)] truncate">{user.name}</span>
           <span className="px-1.5 py-0.5 rounded bg-[var(--nota-surface-hover)] text-[11px] font-mono-tabular font-medium text-[var(--nota-text-muted)] uppercase shrink-0">
             {user.plan}
@@ -155,10 +155,10 @@ export function SidebarContent({
               type="button"
               onClick={onToggleCollapse}
               className="p-1.5 rounded-md text-[var(--nota-text-muted)] hover:text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)] transition-colors"
-              title="折叠侧栏"
-              aria-label="折叠侧栏"
+              title={onAfterNavigate ? '关闭抽屉' : '折叠侧栏'}
+              aria-label={onAfterNavigate ? '关闭抽屉' : '折叠侧栏'}
             >
-              <PanelLeftClose className="w-4 h-4" />
+              {onAfterNavigate ? <X size={16} /> : <PanelLeftClose className="w-4 h-4" />}
             </button>
           )}
         </div>
@@ -189,8 +189,11 @@ export function SidebarContent({
       </div>
 
       {/* Subtle Activity Matrix (11 cols x 7 rows) */}
-      <div className="px-4 pt-2 pb-4">
-        <div className="grid grid-flow-col grid-rows-7 gap-[5px]" aria-label="近期记录活跃分布">
+      <div className="px-4 pt-3 pb-5">
+        <div
+          className="grid grid-flow-col grid-rows-7 gap-2 justify-between"
+          aria-label="近期记录活跃分布"
+        >
           {heatmapCells.map((cell) => {
             const bg =
               cell.level === 3
@@ -204,7 +207,7 @@ export function SidebarContent({
               <div
                 key={cell.key}
                 title={`${cell.key} · ${cell.count} 条记录`}
-                className={`w-full aspect-square rounded-[3px] ${
+                className={`w-full max-w-4 aspect-square rounded-[3px] ${
                   cell.isToday ? 'ring-1 ring-[var(--nota-accent)]' : ''
                 }`}
                 style={{ backgroundColor: bg }}
@@ -213,14 +216,14 @@ export function SidebarContent({
           })}
         </div>
         <div className="flex items-center justify-between text-[11px] text-[var(--nota-caption)] mt-1.5">
-          <span>十月</span>
-          <span>十一月</span>
-          <span>十二月</span>
+          {[...new Set(heatmapCells.map((cell) => Number(cell.key.slice(5, 7))))].map((month) => (
+            <span key={month}>{month} 月</span>
+          ))}
         </div>
       </div>
 
       {/* Scrollable Navigation + Tags */}
-      <div className="flex-1 overflow-y-auto px-2.5 pb-4 space-y-5">
+      <div className="flex-1 overflow-y-auto px-2.5 pb-4 space-y-7">
         <nav className="space-y-0.5" aria-label="主导航">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -308,7 +311,6 @@ export function Sidebar(props: SidebarProps) {
       { id: 'todos', label: '待办管理', icon: CheckSquare },
       { id: 'reminders', label: '提醒中心', icon: Clock },
       { id: 'calendar', label: '日历', icon: CalendarDays },
-      { id: 'assistant', label: 'AI 助手', icon: Sparkles },
       { id: 'query', label: '历史问答', icon: Search },
       { id: 'settings', label: '设置与账户', icon: Settings },
     ];

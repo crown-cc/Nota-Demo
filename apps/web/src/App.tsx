@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { AuthView } from './components/AuthView';
 import { InboxView } from './components/InboxView';
-import { MobileBottomNav, MobileDrawer, MobileHeader } from './components/MobileNav';
+import { MobileDrawer, MobileHeader } from './components/MobileNav';
 import { NoteDetailView } from './components/NoteDetailView';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { QueryView } from './components/QueryView';
@@ -42,11 +42,32 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   // Desktop detail drawer stays closed by default for flomo-style centered calm feed, opens when a note is clicked or created
+  const chat = useRef<HTMLDivElement>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const detailPanel = useRef<HTMLDivElement>(null);
   const selectedNoteId = params.get('note');
   function setSelectedNoteId(note: string | null) {
     if (note) setParams({ page: 'inbox', note });
     else if (selectedNoteId) setParams({ page: activeNav });
+  }
+  function closeDetail() {
+    const panel = detailPanel.current;
+    if (!panel || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setSelectedNoteId(null);
+      return;
+    }
+    const path = location.href;
+    const exit = panel.animate(
+      [
+        { opacity: 1, translate: '0' },
+        { opacity: 0, translate: '24px' },
+      ],
+      { duration: 160, easing: 'ease-in', fill: 'forwards' },
+    );
+    exit.onfinish = () => {
+      if (detailPanel.current === panel && location.href === path) setSelectedNoteId(null);
+      else exit.cancel();
+    };
   }
   const [showMobileRecorder, setShowMobileRecorder] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -151,14 +172,16 @@ export default function App() {
       />
 
       {/* Mobile Compact Header */}
-      <MobileHeader
-        title={mobilePageTitle}
-        showBack={activeNav === 'inbox' && Boolean(activeNote)}
-        onBack={() => setSelectedNoteId(null)}
-        onOpenDrawer={() => setMobileDrawerOpen(true)}
-        unreadCount={unreadNotificationCount}
-        onOpenNotifications={() => setNotificationsOpen(true)}
-      />
+      {(activeNav !== 'inbox' || activeNote) && (
+        <MobileHeader
+          title={mobilePageTitle}
+          showBack={activeNav === 'inbox' && Boolean(activeNote)}
+          onBack={closeDetail}
+          onOpenDrawer={() => setMobileDrawerOpen(true)}
+          unreadCount={unreadNotificationCount}
+          onOpenNotifications={() => setNotificationsOpen(true)}
+        />
+      )}
 
       {/* Mobile Flomo-Style Slide-Out Drawer */}
       <MobileDrawer
@@ -188,12 +211,22 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 flex min-w-0 min-h-0 md:h-screen overflow-hidden relative">
+      <main
+        key={activeNav}
+        data-page={activeNav}
+        className="flex-1 flex min-w-0 min-h-0 md:h-screen overflow-hidden relative"
+      >
         {activeNav === 'inbox' && (
           <div className="flex-1 flex min-w-0 min-h-0">
             {/* Centered Spacious Feed */}
             <div className={`flex-1 min-w-0 h-full min-h-0 ${activeNote ? 'hidden md:block' : 'block'}`}>
               <InboxView
+                onSearchAI={(question) => {
+                  setActiveNav('query');
+                  void handleAskQuestion(question);
+                }}
+                onMenu={() => setMobileDrawerOpen(true)}
+                unread={unreadNotificationCount}
                 calendar={workspace.calendar}
                 run={run}
                 user={workspace.user}
@@ -220,10 +253,13 @@ export default function App() {
             {activeNote && (
               <>
                 <div
-                  className="hidden md:block xl:hidden fixed inset-0 z-20 bg-black/25"
-                  onClick={() => setSelectedNoteId(null)}
+                  className="detail-mask hidden md:block xl:hidden absolute inset-0 z-20"
+                  onClick={closeDetail}
                 />
-                <div className="w-full md:w-[500px] xl:w-[490px] md:fixed xl:static md:right-0 md:top-0 md:bottom-0 z-30 shrink-0 border-l border-[var(--nota-border)] h-full min-h-0 animate-slide-in-right">
+                <div
+                  ref={detailPanel}
+                  className="detail-panel w-full md:w-[min(500px,calc(100vw-296px))] xl:w-[490px] md:fixed xl:static md:right-0 md:top-0 md:bottom-0 z-30 shrink-0 border-l border-[var(--nota-border)] h-full min-h-0 animate-slide-in-right"
+                >
                   <NoteDetailView
                     key={activeNote.id}
                     run={run}
@@ -234,10 +270,10 @@ export default function App() {
                     timezone={workspace.user.timezone}
                     todos={workspace.todos}
                     reminders={workspace.reminders}
-                    onClose={() => setSelectedNoteId(null)}
+                    onClose={closeDetail}
                     onToggleArchive={(noteId) => run('toggleArchiveNote', noteId)}
-                    onDeleteNote={(noteId) => {
-                      run('deleteNote', noteId);
+                    onDeleteNote={async (noteId) => {
+                      if (!(await run('deleteNote', noteId))) return;
                       setSelectedNoteId(null);
                       pushToast('已删除便签', 'info');
                     }}
@@ -325,19 +361,39 @@ export default function App() {
           />
         )}
       </main>
-
-      {/* Mobile Bottom Thumb Navigation */}
-      {!(activeNav === 'inbox' && Boolean(activeNote)) && (
-        <MobileBottomNav
-          activeNav={activeNav}
-          onSelectNav={(nav) => {
-            setActiveNav(nav);
-          }}
-          onQuickRecord={() => {
-            setActiveNav('inbox');
-            setShowMobileRecorder(true);
-          }}
-        />
+      {activeNav !== 'assistant' && !activeNote && !showMobileRecorder && (
+        <>
+          <button className="chat-launch" aria-label="打开 AI 对话" popoverTarget="nota-chat">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M3 10v4m4-8v12m5-15v18m5-13v8m4-6v4" />
+              </g>
+            </svg>
+          </button>
+          <div
+            ref={chat}
+            popover="auto"
+            id="nota-chat"
+            role="dialog"
+            aria-label="AI 助手"
+            className="chat-panel"
+          >
+            <header>
+              AI 助手
+              <button aria-label="收起对话面板" popoverTarget="nota-chat" popoverTargetAction="hide">
+                <X size={18} />
+              </button>
+            </header>
+            <Assistant
+              run={run}
+              notes={workspace.notes}
+              open={(id) => {
+                chat.current?.hidePopover();
+                handleJumpToNote(id);
+              }}
+            />
+          </div>
+        </>
       )}
 
       {/* Unified Notification Drawer */}
@@ -352,7 +408,7 @@ export default function App() {
       />
 
       {capture.failed.length > 0 && (
-        <div className="fixed bottom-24 right-4 z-50 p-4 bg-[var(--nota-surface)] shadow rounded-xl">
+        <div className="fixed bottom-5 right-4 z-50 p-4 bg-[var(--nota-surface)] shadow rounded-xl">
           {capture.failed.map((d) => (
             <div key={d.key} className="flex gap-3">
               <span>
@@ -365,7 +421,7 @@ export default function App() {
         </div>
       )}
       {toasts.length > 0 && (
-        <div className="fixed bottom-20 md:bottom-5 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none">
+        <div className="fixed bottom-5 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none">
           {toasts.map((t) => (
             <div
               key={t.id}
