@@ -1,5 +1,17 @@
+import { Choice } from './Choice';
 import { Usage } from './Usage';
-import { Check, Info, LogOut, Moon, RotateCcw, Shield, Sun, Users } from 'lucide-react';
+import {
+  Globe,
+  UserRound,
+  Palette,
+  Check,
+  Info,
+  LogOut,
+  Moon,
+  RotateCcw,
+  Sun,
+  Users,
+} from 'lucide-react';
 import { QuotaState, ThemeMode, UserAccount } from '../types/nota';
 
 interface SettingsViewProps {
@@ -37,99 +49,95 @@ export function SettingsView({
 
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[var(--nota-bg)]">
-      <div className="max-w-3xl mx-auto px-5 md:px-8 py-6 pb-24 md:pb-12 space-y-8">
-        <div>
-          <h1 className="hidden md:block text-xl font-semibold tracking-tight text-[var(--nota-text)]">
-            设置与账户
-          </h1>
-          <p className="text-xs text-[var(--nota-text-muted)] mt-0.5">管理资料、时区、主题与每日额度</p>
-        </div>
-
-        {/* Profile & Preferences */}
-        <section className="space-y-3">
-          <h2 className="text-xs font-semibold text-[var(--nota-text-muted)] tracking-wide">
-            个人资料与偏好
-          </h2>
-          <div className="rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] divide-y divide-[var(--nota-border)]">
-            <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-medium text-[var(--nota-text)]">显示名称</div>
-                <div className="text-xs text-[var(--nota-text-muted)]">
-                  {user.email} · {user.role}
-                </div>
-              </div>
-              <input
-                type="text"
-                defaultValue={user.name}
-                onBlur={(e) => onUpdateUser({ name: e.target.value })}
-                className="px-3 py-1.5 text-sm rounded-lg border border-[var(--nota-border)] bg-[var(--nota-bg)] text-[var(--nota-text)] focus:outline-none focus:border-[var(--nota-accent)] sm:w-52"
-              />
+      <div className="max-w-[668px] mx-auto px-4 sm:px-6 pt-2 pb-10 space-y-6">
+        <h1 className="hidden md:block text-[15px] leading-9 font-semibold">设置与账户</h1>
+        <section className="account-card">
+          <div className="flex gap-3 items-center">
+            <span className="size-12 shrink-0 grid place-items-center rounded-full bg-[var(--nota-surface)] text-xl text-[var(--nota-accent)] font-medium">
+              {Array.from(user.name)[0]}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-base font-medium">{user.name}</h2>
+              <p className="truncate text-xs mt-1 text-[var(--nota-text-secondary)]">{user.email}</p>
             </div>
-
-            <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-medium text-[var(--nota-text)]">提醒参考时区</div>
-                <div className="text-xs text-[var(--nota-text-muted)]">
-                  用于解析「明天下午三点」等日程提醒；Free 额度日界线统一固定为 Asia/Shanghai
-                </div>
-              </div>
-              <select
-                value={user.timezone}
-                onChange={(e) => onUpdateUser({ timezone: e.target.value })}
-                className="px-3 py-1.5 text-xs rounded-lg border border-[var(--nota-border)] bg-[var(--nota-bg)] text-[var(--nota-text)] focus:outline-none focus:border-[var(--nota-accent)]"
-              >
-                {TIMEZONE_OPTIONS.map((tz) => (
-                  <option key={tz.value} value={tz.value}>
-                    {tz.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="p-4 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-medium text-[var(--nota-text)]">界面主题</div>
-                <div className="text-xs text-[var(--nota-text-muted)]">
-                  支持暖白纸感浅色与低眩光深色模式
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-[var(--nota-border)] bg-[var(--nota-bg)] text-xs font-medium text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)] transition-colors whitespace-nowrap"
-              >
-                {theme === 'light' ? (
-                  <>
-                    <Moon className="w-3.5 h-3.5" />
-                    <span>切换深色模式</span>
-                  </>
-                ) : (
-                  <>
-                    <Sun className="w-3.5 h-3.5" />
-                    <span>切换浅色模式</span>
-                  </>
-                )}
-              </button>
-            </div>
+            <span className="text-xs rounded-md px-2 py-1 bg-[var(--nota-surface)] text-[var(--nota-accent)]">
+              {quota.isUnlimited ? 'Pro' : 'Free'}
+            </span>
+          </div>
+          <div className="mt-6 mb-2 flex justify-between text-[13px]">
+            <span>今日 AI 额度</span>
+            <span>{quota.isUnlimited ? '不限次数' : `剩余 ${remaining} / ${quota.limit} 次`}</span>
+          </div>
+          <div className="rounded-full bg-[var(--nota-surface)] h-1.5 overflow-hidden">
+            <div
+              className="bg-[var(--nota-accent)] h-full rounded-full"
+              style={{ width: (quota.isUnlimited ? 100 : 100 - pct) + '%' }}
+            />
           </div>
         </section>
+        <section className="preferences">
+          <label>
+            <UserRound />
+            <span>显示名称</span>
+            <input
+              type="text"
+              defaultValue={user.name}
+              onBlur={(e) => {
+                const name = e.target.value.trim();
+                if (name && name !== user.name) onUpdateUser({ name });
+                else e.target.value = user.name;
+              }}
+              className="min-w-0 flex-1 text-right px-1 py-1.5 text-sm rounded-lg border border-[var(--nota-border)] bg-[var(--nota-bg)] text-[var(--nota-text)] focus:outline-none focus:border-[var(--nota-accent)] sm:w-52"
+            />
+          </label>
+          <div>
+            <Globe />
+            <span>提醒时区</span>
+            <Choice
+              label="提醒参考时区"
+              display={user.timezone.split('/').pop()?.replaceAll('_', ' ')}
+              value={user.timezone}
+              options={TIMEZONE_OPTIONS}
+              onChange={(timezone) => onUpdateUser({ timezone })}
+            />
+          </div>
+          <div>
+            <Palette />
+            <span>界面主题</span>
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-[var(--nota-border)] bg-[var(--nota-bg)] text-xs font-medium text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)] transition-colors whitespace-nowrap"
+            >
+              {theme === 'light' ? (
+                <>
+                  <Moon className="w-3.5 h-3.5" />
+                  <span>切换深色模式</span>
+                </>
+              ) : (
+                <>
+                  <Sun className="w-3.5 h-3.5" />
+                  <span>切换浅色模式</span>
+                </>
+              )}
+            </button>
+          </div>
+        </section>
+        <Usage uid={user.id} />
+        <details className="rounded-xl bg-[var(--nota-surface)] p-4 text-sm">
+          <summary className="font-medium">额度规则与方案权益</summary>
 
-        {/* Quota Ledger & Plan */}
-        <section className="space-y-3">
-          <h2 className="text-xs font-semibold text-[var(--nota-text-muted)] tracking-wide">
-            每日 AI 额度与权益说明
-          </h2>
           <div className="rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-sm font-semibold text-[var(--nota-text)]">
-                  当前方案：Free 个人版
+                  当前方案 · {quota.isUnlimited ? 'Pro' : 'Free 个人版'}
                 </div>
                 <div className="text-xs text-[var(--nota-text-muted)] mt-0.5">
                   计费日 {quota.bucketDay}（Asia/Shanghai 每日 00:00 自动重置）
                 </div>
               </div>
-              <div className="text-right">
+              <div className="text-right whitespace-nowrap shrink-0">
                 <div className="text-lg font-mono-tabular font-semibold text-[var(--nota-text)]">
                   {usedTotal} / {quota.limit}
                 </div>
@@ -221,22 +229,15 @@ export function SettingsView({
               </div>
             </div>
           </div>
-        </section>
-        <Usage uid={user.id} />
-
+        </details>
         <button
           type="button"
           onClick={onSignOut}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--nota-border)] text-xs text-[var(--nota-danger)] hover:bg-[var(--nota-danger-soft)] whitespace-nowrap"
         >
           <LogOut className="w-3.5 h-3.5" />
-          <span>退出登录页</span>
+          <span>退出登录</span>
         </button>
-
-        <div className="flex items-center gap-1.5 text-[11px] text-[var(--nota-text-muted)]">
-          <Shield className="w-3.5 h-3.5" />
-          <span>硬件设备绑定与外部日历集成将在后续版本开放</span>
-        </div>
       </div>
     </div>
   );

@@ -113,7 +113,9 @@ export default function App() {
             : '设置与账户';
 
   return (
-    <div className="min-h-screen md:h-screen md:overflow-hidden flex flex-col md:flex-row bg-[var(--nota-bg)] text-[var(--nota-text)]">
+    <div
+      className={`nota-shell ${activeNote ? 'with-detail' : ''} flex flex-col md:flex-row bg-[var(--nota-bg)] text-[var(--nota-text)]`}
+    >
       {/* Desktop Flomo-Style Left Sidebar */}
       <Sidebar
         collapsed={sidebarCollapsed}

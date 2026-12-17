@@ -107,23 +107,28 @@ export function Usage({ uid }: { uid: string }) {
     <section className="space-y-3">
       <h2 className="text-sm font-medium">AI 使用统计</h2>
       <div className={panel}>
-        {(['today', 'month', 'all'] as const).map((key, i) => {
-          const row = data.periods.find((x) => x.period === key);
-          return (
-            <div key={key} className="flex flex-wrap justify-between gap-x-2">
-              <span>
-                {['今日', '本月', '累计'][i]} · {row?.operations || 0} 次操作 · {row ? tokens(row) : '0'}{' '}
-                Token
-              </span>
-              <span>预估 {row ? amount(row.cost, row.currency) : '¥0'}</span>
-            </div>
-          );
-        })}
+        <div className="grid grid-cols-[auto_auto_1fr_auto] gap-x-2 gap-y-3 tabular-nums text-right mb-4 items-baseline">
+          <span />
+          <span className={muted}>操作</span>
+          <span className={muted}>Token</span>
+          <span className={muted}>预估费用</span>
+          {(['today', 'month', 'all'] as const).map((key, i) => {
+            const row = data.periods.find((x) => x.period === key);
+            return (
+              <div key={key} className="contents">
+                <span className="whitespace-nowrap">{['今日', '本月', '累计'][i]}</span>
+                <span>{row?.operations || 0} 次</span>
+                <span className="font-medium">{row ? tokens(row) : '0'}</span>
+                <span>{row ? amount(row.cost, row.currency) : '¥0'}</span>
+              </div>
+            );
+          })}
+        </div>{' '}
         <p className={muted}>
           累计识别音频 {all?.audio_ms ? (Number(all.audio_ms) / 60000).toFixed(2) + ' 分钟' : '暂无'}
           （成功请求）
         </p>
-        <div className="flex justify-between mt-4">
+        <div className="flex justify-between items-center mt-4 pt-2 border-t border-[var(--nota-border)]">
           <span>每日 Token</span>
           <div>
             {[7, 30].map((n) => (
@@ -155,9 +160,11 @@ export function Usage({ uid }: { uid: string }) {
           <span>今天</span>
         </div>
         {data.groups.map((g) => (
-          <p key={g.kind + g.model}>
-            {g.model} · {kinds[g.kind]} · {g.calls} 次请求 · {tokens(g)} Token ·{' '}
-            {amount(g.cost, g.currency)}
+          <p key={g.kind + g.model} className="mt-3 leading-relaxed text-[var(--nota-text-secondary)]">
+            <span className="block font-medium text-[var(--nota-text)]">
+              {kinds[g.kind]} · {g.model}
+            </span>{' '}
+            {g.calls} 次请求 · {tokens(g)} Token · {amount(g.cost, g.currency)}
           </p>
         ))}
         <p className={'mt-3 ' + muted}>

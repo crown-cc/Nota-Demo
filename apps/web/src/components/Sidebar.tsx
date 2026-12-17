@@ -116,8 +116,8 @@ export function SidebarContent({
           }}
           className="flex items-center gap-2 min-w-0 text-left hover:opacity-80 transition-opacity"
         >
-          <span className="text-sm font-semibold text-[var(--nota-text)] truncate">{user.name}</span>
-          <span className="px-1.5 py-0.5 rounded bg-[var(--nota-surface-hover)] text-[10px] font-mono-tabular font-medium text-[var(--nota-text-muted)] uppercase shrink-0">
+          <span className="text-sm font-semibold text-[var(--nota-menu)] truncate">{user.name}</span>
+          <span className="px-1.5 py-0.5 rounded bg-[var(--nota-surface-hover)] text-[11px] font-mono-tabular font-medium text-[var(--nota-text-muted)] uppercase shrink-0">
             {user.plan}
           </span>
         </button>
@@ -161,25 +161,25 @@ export function SidebarContent({
       </div>
 
       {/* 3-Column Metrics (Notes / Todos / Today Quota) */}
-      <div className="px-4 py-2 grid grid-cols-3 gap-2">
+      <div className="px-4 py-2 flex justify-between">
         <div>
-          <div className="text-xl font-semibold font-mono-tabular text-[var(--nota-text)] leading-tight">
+          <div className="text-2xl font-semibold tabular-nums text-[var(--nota-caption)] leading-tight">
             {activeNotesCount}
           </div>
-          <div className="text-[11px] text-[var(--nota-text-muted)] mt-0.5">便签</div>
+          <div className="text-[11px] text-[var(--nota-caption)] mt-0.5">便签</div>
         </div>
         <div>
-          <div className="text-xl font-semibold font-mono-tabular text-[var(--nota-text)] leading-tight">
+          <div className="text-2xl font-semibold tabular-nums text-[var(--nota-caption)] leading-tight">
             {pendingTodoCount}
           </div>
-          <div className="text-[11px] text-[var(--nota-text-muted)] mt-0.5">待办</div>
+          <div className="text-[11px] text-[var(--nota-caption)] mt-0.5">待办</div>
         </div>
         <div>
-          <div className="text-xl font-semibold font-mono-tabular text-[var(--nota-text)] leading-tight">
+          <div className="text-2xl font-semibold tabular-nums text-[var(--nota-caption)] leading-tight">
             {quota.isUnlimited ? '∞' : remainingQuota}
           </div>
-          <div className="text-[11px] text-[var(--nota-text-muted)] mt-0.5">
-            {quota.isUnlimited ? 'Pro额度' : '今日剩次'}
+          <div className="text-[11px] text-[var(--nota-caption)] mt-0.5">
+            {quota.isUnlimited ? 'Pro额度' : '今日剩余'}
           </div>
         </div>
       </div>
@@ -208,7 +208,7 @@ export function SidebarContent({
             );
           })}
         </div>
-        <div className="flex items-center justify-between text-[10px] text-[var(--nota-text-muted)] mt-1.5">
+        <div className="flex items-center justify-between text-[11px] text-[var(--nota-caption)] mt-1.5">
           <span>十月</span>
           <span>十一月</span>
           <span>十二月</span>
@@ -224,13 +224,14 @@ export function SidebarContent({
             return (
               <button
                 key={item.id}
+                aria-current={active ? 'page' : undefined}
                 type="button"
                 onClick={() => {
                   if (item.id === 'inbox') onSelectTag(null);
                   onSelectNav(item.id);
                   onAfterNavigate?.();
                 }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition-colors whitespace-nowrap ${
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[14px] font-normal transition-colors whitespace-nowrap ${
                   active
                     ? 'bg-[var(--nota-active-nav)] text-[var(--nota-text)]'
                     : 'text-[var(--nota-text-secondary)] hover:text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)]'
@@ -245,7 +246,7 @@ export function SidebarContent({
                   <span className="truncate">{item.label}</span>
                 </span>
                 {typeof item.count === 'number' && item.count > 0 && (
-                  <span className="text-xs font-mono-tabular text-[var(--nota-text-muted)]">
+                  <span className="text-xs font-mono-tabular text-[var(--nota-caption)]">
                     {item.count}
                   </span>
                 )}
@@ -257,7 +258,7 @@ export function SidebarContent({
         {/* All Tags (flomo signature) */}
         {tags.length > 0 && (
           <div>
-            <div className="px-3 mb-1.5 text-[11px] font-medium text-[var(--nota-text-muted)]">
+            <div className="px-3 mb-1.5 text-[11px] font-medium text-[var(--nota-caption)]">
               全部标签
             </div>
             <div className="space-y-0.5">
@@ -272,17 +273,17 @@ export function SidebarContent({
                       onSelectTag(isSelected ? null : tag);
                       onAfterNavigate?.();
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[13px] transition-colors whitespace-nowrap ${
+                    className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[14px] transition-colors whitespace-nowrap ${
                       isSelected
-                        ? 'bg-[var(--nota-active-nav)] text-[var(--nota-text)] font-medium'
-                        : 'text-[var(--nota-text-secondary)] hover:text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)]'
+                        ? 'bg-[var(--nota-active-nav)] text-[var(--nota-menu)] font-medium'
+                        : 'text-[var(--nota-menu)] hover:text-[var(--nota-menu)] hover:bg-[var(--nota-surface-hover)]'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <Hash className="w-3.5 h-3.5 text-[var(--nota-text-muted)] shrink-0" />
+                      <Hash className="w-3.5 h-3.5 text-[var(--nota-menu)] shrink-0" />
                       <span className="truncate">{tag}</span>
                     </span>
-                    <span className="text-[11px] font-mono-tabular text-[var(--nota-text-muted)]">
+                    <span className="text-[11px] font-mono-tabular text-[var(--nota-caption)]">
                       {count}
                     </span>
                   </button>
@@ -306,7 +307,7 @@ export function Sidebar(props: SidebarProps) {
       { id: 'settings', label: '设置与账户', icon: Settings },
     ];
     return (
-      <aside className="hidden md:flex flex-col items-center justify-between w-14 shrink-0 h-screen sticky top-0 border-r border-[var(--nota-border)] bg-[var(--nota-surface-sub)] py-3">
+      <aside className="hidden md:flex flex-col items-center justify-between w-14 shrink-0 h-screen sticky top-0 bg-[var(--nota-bg)] py-3">
         <div className="flex flex-col items-center gap-2">
           <button
             type="button"
@@ -367,7 +368,7 @@ export function Sidebar(props: SidebarProps) {
   }
 
   return (
-    <aside className="hidden md:block w-[248px] shrink-0 h-screen sticky top-0 border-r border-[var(--nota-border)] bg-[var(--nota-surface-sub)]">
+    <aside className="hidden md:block w-[296px] shrink-0 h-screen sticky top-0 bg-[var(--nota-bg)]">
       <SidebarContent {...props} showCollapseButton />
     </aside>
   );

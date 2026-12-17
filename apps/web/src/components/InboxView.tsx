@@ -183,14 +183,14 @@ export function InboxView({
 
   return (
     <div className="h-full overflow-y-auto bg-[var(--nota-bg)]">
-      <div className="max-w-[700px] mx-auto px-4 sm:px-6 pt-4 pb-24 md:pb-14">
+      <div className="max-w-[668px] mx-auto px-3 sm:px-6 pt-0 md:pt-3 pb-24 md:pb-14">
         {/* Flomo-style Single Clean Top Header */}
-        <div className="flex items-center justify-between gap-3 mb-5">
+        <div className="flex items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2 min-w-0 relative">
             <button
               type="button"
               onClick={() => setFilterMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-[var(--nota-text)] hover:opacity-80 transition-opacity whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 text-sm font-normal text-[var(--nota-text-secondary)] md:text-[15px] md:font-semibold hover:opacity-80 transition-opacity whitespace-nowrap"
             >
               <span>
                 <span className="hidden md:inline">{FILTER_LABELS[filterTab]}</span>
@@ -240,8 +240,8 @@ export function InboxView({
           </div>
 
           {/* Compact Search + Source Filter Bar */}
-          <div className="flex items-center gap-1.5 shrink-0 relative">
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--nota-surface-hover)]/80 border border-transparent focus-within:bg-[var(--nota-surface)] focus-within:border-[var(--nota-border-strong)] transition-colors w-40 sm:w-56">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 md:flex-none relative">
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--nota-surface-hover)]/80 border border-transparent focus-within:bg-[var(--nota-surface)] focus-within:border-[var(--nota-border-strong)] transition-colors flex-1 min-w-0 md:flex-none md:w-60 md:max-w-[26vw]">
               <Search className="w-3.5 h-3.5 text-[var(--nota-text-muted)] shrink-0" />
               <input
                 ref={searchInputRef}
@@ -249,7 +249,7 @@ export function InboxView({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索"
-                className="w-full bg-transparent text-xs text-[var(--nota-text)] placeholder:text-[var(--nota-text-muted)] focus:outline-none"
+                className="w-full bg-transparent text-xs text-[var(--nota-text)] placeholder:text-[var(--nota-caption)] focus:outline-none"
               />
               {searchQuery && (
                 <button
@@ -312,7 +312,7 @@ export function InboxView({
         </div>
 
         {/* Flomo-style Spacious Quick Capture Box */}
-        <div className="mb-6">
+        <div className="mb-4 md:mb-6">
           {isRecordingInline ? (
             <RecorderStudio
               userId={user.id}
@@ -342,7 +342,7 @@ export function InboxView({
                   }
                 }}
                 placeholder="现在的想法是..."
-                className="w-full resize-none bg-transparent text-[14px] text-[var(--nota-text)] placeholder:text-[var(--nota-text-muted)] focus:outline-none leading-relaxed"
+                className="w-full resize-none bg-transparent text-[14px] text-[var(--nota-text)] placeholder:text-[var(--nota-caption)] focus:outline-none leading-relaxed"
               />
 
               <div className="mt-2 pt-2.5 flex items-center justify-between gap-2">
@@ -394,7 +394,7 @@ export function InboxView({
         </div>
 
         {/* Quiet Greeting & Date Anchor */}
-        <div className="flex items-center justify-between text-xs text-[var(--nota-text-muted)] mb-3 px-0.5">
+        <div className="items-center justify-between hidden md:flex text-xs text-[var(--nota-caption)] mb-3 px-0.5">
           <span>
             {greeting}，{user.name} · {todayLabel}
           </span>
@@ -417,12 +417,12 @@ export function InboxView({
         ) : (
           <div className="space-y-6">
             {groupedNotes.map((group) => (
-              <section key={group.label} className="space-y-3">
-                <div className="text-[11px] font-medium text-[var(--nota-text-muted)] px-1">
+              <section key={group.label} className="space-y-2.5">
+                <div className="text-[11px] font-medium text-[var(--nota-caption)] px-1">
                   {group.label}
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {group.items.map((note) => {
                     const selected = selectedNoteId === note.id;
                     const noteTodos = todos.filter((t) => t.sourceNoteId === note.id);
@@ -441,15 +441,15 @@ export function InboxView({
                             onSelectNote(note.id);
                           }
                         }}
-                        className={`group rounded-xl border p-5 cursor-pointer transition-colors ${
+                        className={`group rounded-xl border p-4 cursor-pointer transition-colors ${
                           selected
                             ? 'border-[var(--nota-border-strong)] bg-[var(--nota-surface)] shadow-xs'
-                            : 'border-[var(--nota-border)] bg-[var(--nota-surface)] hover:border-[var(--nota-border-strong)]'
+                            : 'border-transparent bg-[var(--nota-surface)] hover:border-[var(--nota-border-strong)]'
                         }`}
                       >
                         {/* Top Timestamp & Status Row */}
                         <div className="flex items-center justify-between gap-3 mb-2.5">
-                          <div className="flex items-center gap-2 text-xs text-[var(--nota-text-muted)] min-w-0">
+                          <div className="flex items-center gap-2 text-xs text-[var(--nota-caption)] min-w-0">
                             <span className="font-mono-tabular">
                               {formatDateFull(note.recordedAt, user.timezone)}
                             </span>
@@ -484,10 +484,10 @@ export function InboxView({
                         </div>
 
                         {/* Title & Body */}
-                        <h3 className="text-[15px] font-semibold text-[var(--nota-text)] leading-snug mb-1.5">
+                        <h3 className="text-[15px] font-medium text-[var(--nota-text)] leading-snug mb-1.5">
                           {note.title}
                         </h3>
-                        <p className="text-[14px] text-[var(--nota-text-secondary)] leading-[1.68]">
+                        <p className="text-[14px] text-[var(--nota-text)] leading-[1.68]">
                           {note.summary || note.transcript || note.rawText}
                         </p>
 

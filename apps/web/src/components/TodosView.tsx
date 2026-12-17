@@ -1,3 +1,4 @@
+import { Choice } from './Choice';
 import React, { useMemo, useState } from 'react';
 import { Bot, Calendar, Check, CheckSquare, Edit3, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { TodoItem } from '../types/nota';
@@ -95,26 +96,26 @@ export function TodosView({
   const tabs: { id: TodoTab; label: string; count: number }[] = [
     { id: 'today', label: '今日', count: counts.today },
     { id: 'upcoming', label: '即将到期', count: counts.upcoming },
-    { id: 'all', label: '全部未完成', count: counts.all },
+    { id: 'all', label: '未完成', count: counts.all },
     { id: 'completed', label: '已完成', count: counts.completed },
   ];
 
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[var(--nota-bg)]">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 pb-24 md:pb-12">
+      <div className="max-w-[668px] mx-auto px-3 sm:px-6 pt-3 pb-24 md:pb-12">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
-            <h1 className="hidden md:block text-xl font-semibold tracking-tight text-[var(--nota-text)]">
+            <h1 className="hidden md:block text-[15px] leading-9 font-semibold tracking-tight text-[var(--nota-text)]">
               待办管理
             </h1>
             <p className="text-xs text-[var(--nota-text-muted)] mt-0.5">
-              包含由 AI 从语音或文字便签中自动创建的行动项 · 手动编辑与完成不消耗 AI 额度
+              集中查看便签里的行动，也可以手动添加。
             </p>
           </div>
         </div>
 
         {/* Segmented Category Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-4 border-b border-[var(--nota-border)]">
+        <div className="section-tabs">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -122,11 +123,7 @@ export function TodosView({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'bg-[var(--nota-surface)] text-[var(--nota-text)] border border-[var(--nota-border)]'
-                    : 'text-[var(--nota-text-secondary)] hover:text-[var(--nota-text)]'
-                }`}
+                aria-pressed={active}
               >
                 <span>{tab.label}</span>
                 <span className="font-mono-tabular text-[11px] text-[var(--nota-text-muted)]">
@@ -149,20 +146,22 @@ export function TodosView({
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="新增手动待办事项..."
-              className="flex-1 bg-transparent text-sm text-[var(--nota-text)] placeholder:text-[var(--nota-text-muted)] focus:outline-none"
+              className="flex-1 bg-transparent text-sm text-[var(--nota-text)] placeholder:text-[var(--nota-caption)] focus:outline-none"
             />
           </div>
           <div className="flex items-center justify-between sm:justify-end gap-2">
-            <select
+            <Choice<typeof newDuePreset>
+              label="截止日期"
               value={newDuePreset}
-              onChange={(e) => setNewDuePreset(e.target.value as 'today' | 'tomorrow' | 'none')}
-              aria-label="截止日期"
-              className="px-2.5 py-1.5 rounded-lg border border-[var(--nota-border)] bg-[var(--nota-bg)] text-xs text-[var(--nota-text-secondary)] focus:outline-none"
-            >
-              <option value="today">今天 18:00</option>
-              <option value="tomorrow">明天 18:00</option>
-              <option value="none">无截止时间</option>
-            </select>
+              options={
+                [
+                  { value: 'today', label: '今天 18:00' },
+                  { value: 'tomorrow', label: '明天 18:00' },
+                  { value: 'none', label: '无截止时间' },
+                ] as const
+              }
+              onChange={setNewDuePreset}
+            />
             <button
               type="submit"
               disabled={!newTitle.trim()}
@@ -175,12 +174,10 @@ export function TodosView({
 
         {/* Clean High-Density Task List */}
         {filteredTodos.length === 0 ? (
-          <div className="py-16 text-center rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)]">
+          <div className="px-6 py-12 text-center rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)]">
             <CheckSquare className="w-8 h-8 text-[var(--nota-text-muted)] mx-auto mb-2.5 opacity-60" />
             <div className="text-sm font-medium text-[var(--nota-text)] mb-1">当前分类下暂无待办</div>
-            <p className="text-xs text-[var(--nota-text-muted)]">
-              在收件箱记录工作事项，AI 将自动为你提取并创建待办。
-            </p>
+            <p className="text-xs text-[var(--nota-text-muted)]">在便签里写下计划，或在上方直接添加。</p>
           </div>
         ) : (
           <div className="rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)] divide-y divide-[var(--nota-border)]">
@@ -194,8 +191,9 @@ export function TodosView({
                   <div className="flex items-start gap-3 flex-1 min-w-0">
                     <button
                       type="button"
+                      aria-pressed={todo.status === 'completed'}
                       onClick={() => onToggleTodo(todo.id)}
-                      className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                      className={`todo-check mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
                         todo.status === 'completed'
                           ? 'bg-[var(--nota-accent)] border-[var(--nota-accent)] text-[var(--nota-accent-fg)]'
                           : 'border-[var(--nota-border-strong)] hover:border-[var(--nota-accent)]'

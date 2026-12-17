@@ -25,6 +25,7 @@ export function RemindersView({
   onMarkNotificationRead,
   onCreate,
 }: RemindersViewProps) {
+  const [creating, setCreating] = useState(false);
   const [tab, setTab] = useState<ReminderStatus>('upcoming');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTime, setEditTime] = useState('');
@@ -56,45 +57,66 @@ export function RemindersView({
 
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[var(--nota-bg)]">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 pb-24 md:pb-12">
+      <div className="max-w-[668px] mx-auto px-3 sm:px-6 pt-3 pb-24 md:pb-12">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
-            <h1 className="hidden md:block text-xl font-semibold tracking-tight text-[var(--nota-text)]">
+            <h1 className="hidden md:block text-[15px] leading-9 font-semibold tracking-tight text-[var(--nota-text)]">
               提醒与通知
             </h1>
             <p className="text-xs text-[var(--nota-text-muted)] mt-0.5">
-              精确保留触发时刻与账户时区（{timezone}）· 到期后自动写入站内通知中心
+              到期后在通知中心查看 · {timezone}
             </p>
           </div>
-
           <button
-            onClick={() => {
-              const t = prompt('提醒内容');
-              if (t) {
-                const date = new Date(prompt('本地时间 YYYY-MM-DD HH:mm') || '');
-                if (isFinite(+date)) onCreate(t, date.toISOString());
-              }
-            }}
+            className="rounded-lg text-sm text-[var(--nota-accent)] bg-[var(--nota-accent-soft)] px-3 py-2 shrink-0"
+            aria-expanded={creating}
+            onClick={() => setCreating(!creating)}
           >
-            ＋ 新建提醒
+            {creating ? '取消' : '＋ 新建提醒'}
           </button>
         </div>
-
+        {creating && (
+          <form
+            className="rounded-xl bg-[var(--nota-surface)] p-4 space-y-3 mb-4 text-sm"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              const title = String(f.get('title')).trim();
+              if (!title) return;
+              onCreate(title, new Date(String(f.get('time'))).toISOString());
+              setCreating(false);
+              setTab('upcoming');
+            }}
+          >
+            <input
+              autoFocus
+              name="title"
+              required
+              pattern=".*\S.*"
+              aria-label="提醒内容"
+              placeholder="需要提醒什么？"
+              className="w-full p-2 rounded-lg bg-[var(--nota-bg)]"
+            />
+            <label className="block text-xs text-[var(--nota-text-muted)]">
+              设备时间 · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+              <input
+                type="datetime-local"
+                required
+                name="time"
+                className="block w-full mt-2 p-2 rounded-lg bg-[var(--nota-bg)]"
+              />
+            </label>
+            <button className="w-full rounded-lg p-2 bg-[var(--nota-cta)] text-[var(--nota-cta-fg)]">
+              创建提醒
+            </button>
+          </form>
+        )}
         {/* Status Tabs */}
-        <div className="flex items-center gap-1.5 mb-5 border-b border-[var(--nota-border)] pb-2">
+        <div className="section-tabs">
           {tabs.map((t) => {
             const active = tab === t.id;
             return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-[var(--nota-surface)] text-[var(--nota-text)] border border-[var(--nota-border)]'
-                    : 'text-[var(--nota-text-secondary)] hover:text-[var(--nota-text)]'
-                }`}
-              >
+              <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-pressed={active}>
                 <span>{t.label}</span>
                 <span className="font-mono-tabular text-[11px] text-[var(--nota-text-muted)]">
                   {t.count}
@@ -105,13 +127,13 @@ export function RemindersView({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="py-16 text-center rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)]">
+          <div className="px-6 py-12 text-center rounded-xl border border-[var(--nota-border)] bg-[var(--nota-surface)]">
             <Clock className="w-8 h-8 text-[var(--nota-text-muted)] mx-auto mb-2.5 opacity-60" />
             <div className="text-sm font-medium text-[var(--nota-text)] mb-1">
               暂无{tabs.find((t) => t.id === tab)?.label}的提醒
             </div>
             <p className="text-xs text-[var(--nota-text-muted)]">
-              记录包含时间指令的便签时，Nota Agent 会自动为你安排站内提醒。
+              在便签里说出提醒时间，或点击上方新建提醒。
             </p>
           </div>
         ) : (

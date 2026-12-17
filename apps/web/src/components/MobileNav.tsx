@@ -1,4 +1,14 @@
-import { Bell, CheckSquare, ChevronLeft, Clock, Inbox, Menu, Mic, Search, X } from 'lucide-react';
+import {
+  Bell,
+  CheckSquare,
+  ChevronLeft,
+  Clock,
+  Inbox,
+  Menu,
+  AudioLines,
+  MessagesSquare,
+  X,
+} from 'lucide-react';
 import { NavSection, NoteItem, QuotaState, ThemeMode, UserAccount } from '../types/nota';
 import { SidebarContent } from './Sidebar';
 
@@ -20,43 +30,26 @@ export function MobileHeader({
   onOpenNotifications,
 }: MobileHeaderProps) {
   return (
-    <header className="md:hidden sticky top-0 z-30 h-12 px-3 bg-[var(--nota-bg)]/95 backdrop-blur-md border-b border-[var(--nota-border)] flex items-center justify-between gap-2">
-      <div className="flex items-center gap-1.5 min-w-0">
-        {showBack && onBack ? (
-          <button
-            type="button"
-            onClick={onBack}
-            className="min-w-[40px] min-h-[40px] -ml-1 flex items-center justify-center rounded-lg text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)]"
-            aria-label="返回"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onOpenDrawer}
-            className="relative min-w-[40px] min-h-[40px] -ml-1 flex items-center justify-center rounded-lg text-[var(--nota-text)] hover:bg-[var(--nota-surface-hover)]"
-            aria-label="打开菜单"
-          >
-            <Menu className="w-5 h-5" />
-            {unreadCount > 0 && (
-              <span className="absolute top-2.5 right-2 w-1.5 h-1.5 rounded-full bg-[var(--nota-accent)]" />
-            )}
-          </button>
-        )}
-        <h1 className="text-[15px] font-semibold text-[var(--nota-text)] truncate">{title}</h1>
-      </div>
-
+    <header className="md:hidden grid grid-cols-[44px_minmax(0,1fr)_44px] items-center h-14 px-2 text-[var(--nota-text-secondary)]">
+      <button
+        type="button"
+        onClick={showBack ? onBack : onOpenDrawer}
+        aria-label={showBack ? '返回' : '打开菜单'}
+        className="size-11 grid place-items-center rounded-full active:bg-[var(--nota-surface-hover)]"
+      >
+        {showBack ? <ChevronLeft size={23} /> : <Menu size={21} strokeWidth={1.7} />}
+      </button>
+      <h1 className="truncate text-center text-base font-medium text-[var(--nota-text)]">{title}</h1>
       <button
         type="button"
         onClick={onOpenNotifications}
-        className="relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[var(--nota-text-secondary)] hover:bg-[var(--nota-surface-hover)]"
+        className="relative size-11 grid place-items-center rounded-full active:bg-[var(--nota-surface-hover)]"
         aria-label="通知中心"
       >
-        <Bell className="w-4 h-4" />
+        <Bell size={20} strokeWidth={1.65} />
         {unreadCount > 0 && (
-          <span className="absolute top-2 right-2 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[var(--nota-accent)] text-[var(--nota-accent-fg)] text-[9px] font-mono-tabular font-semibold flex items-center justify-center">
-            {unreadCount}
+          <span className="absolute top-2 right-2 size-2 rounded-full bg-[var(--nota-accent)] ring-2 ring-[var(--nota-bg)]">
+            <span className="sr-only">{unreadCount} 条未读</span>
           </span>
         )}
       </button>
@@ -110,67 +103,42 @@ interface MobileBottomNavProps {
 }
 
 export function MobileBottomNav({ activeNav, onSelectNav, onQuickRecord }: MobileBottomNavProps) {
+  const tabs = [
+    ['inbox', '便签', Inbox],
+    ['todos', '待办', CheckSquare],
+    ['record', '录音', AudioLines],
+    ['reminders', '提醒', Clock],
+    ['query', '问答', MessagesSquare],
+  ] as const;
   return (
     <nav
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--nota-surface)]/95 backdrop-blur-md border-t border-[var(--nota-border)] pb-safe"
       aria-label="移动端底部导航"
+      className="md:hidden shrink-0 grid grid-cols-5 items-center px-2 pt-1.5 pb-safe bg-[var(--nota-surface)] shadow-[0_-1px_var(--nota-border)]"
     >
-      <div className="grid grid-cols-5 items-center h-13 px-1">
-        <button
-          type="button"
-          onClick={() => onSelectNav('inbox')}
-          className={`flex flex-col items-center justify-center min-h-[44px] ${
-            activeNav === 'inbox' ? 'text-[var(--nota-text)]' : 'text-[var(--nota-text-muted)]'
-          }`}
-        >
-          <Inbox className="w-[19px] h-[19px]" />
-          <span className="text-[10px] font-medium mt-0.5 whitespace-nowrap">便签</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectNav('todos')}
-          className={`flex flex-col items-center justify-center min-h-[44px] ${
-            activeNav === 'todos' ? 'text-[var(--nota-text)]' : 'text-[var(--nota-text-muted)]'
-          }`}
-        >
-          <CheckSquare className="w-[19px] h-[19px]" />
-          <span className="text-[10px] font-medium mt-0.5 whitespace-nowrap">待办</span>
-        </button>
-
-        <div className="flex items-center justify-center">
+      {tabs.map(([id, label, Icon]) =>
+        id === 'record' ? (
           <button
+            key={id}
             type="button"
-            onClick={onQuickRecord}
-            className="w-10 h-10 rounded-full bg-[var(--nota-cta)] text-[var(--nota-cta-fg)] flex items-center justify-center shadow-sm active:scale-95 transition-transform"
             aria-label="开始语音记录"
+            onClick={onQuickRecord}
+            className="grid place-items-center size-12 justify-self-center rounded-full bg-[var(--nota-accent-soft)] text-[var(--nota-accent)] active:scale-95 transition-transform"
           >
-            <Mic className="w-[18px] h-[18px]" />
+            <Icon size={24} strokeWidth={2} />
           </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => onSelectNav('reminders')}
-          className={`flex flex-col items-center justify-center min-h-[44px] ${
-            activeNav === 'reminders' ? 'text-[var(--nota-text)]' : 'text-[var(--nota-text-muted)]'
-          }`}
-        >
-          <Clock className="w-[19px] h-[19px]" />
-          <span className="text-[10px] font-medium mt-0.5 whitespace-nowrap">提醒</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectNav('query')}
-          className={`flex flex-col items-center justify-center min-h-[44px] ${
-            activeNav === 'query' ? 'text-[var(--nota-text)]' : 'text-[var(--nota-text-muted)]'
-          }`}
-        >
-          <Search className="w-[19px] h-[19px]" />
-          <span className="text-[10px] font-medium mt-0.5 whitespace-nowrap">问答</span>
-        </button>
-      </div>
+        ) : (
+          <button
+            key={id}
+            type="button"
+            aria-current={activeNav === id ? 'page' : undefined}
+            onClick={() => onSelectNav(id)}
+            className="flex flex-col items-center justify-center gap-1 h-12 text-[11px] leading-none text-[var(--nota-text-muted)] aria-[current=page]:text-[var(--nota-accent)] aria-[current=page]:font-medium"
+          >
+            <Icon size={21} strokeWidth={activeNav === id ? 2 : 1.6} />
+            {label}
+          </button>
+        ),
+      )}
     </nav>
   );
 }

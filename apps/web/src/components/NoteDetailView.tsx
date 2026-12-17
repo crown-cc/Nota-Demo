@@ -94,8 +94,8 @@ export function NoteDetailView({
   return (
     <div className="h-full flex flex-col bg-[var(--nota-bg)]">
       {/* Detail Top Bar */}
-      <div className="h-12 px-5 border-b border-[var(--nota-border)] flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2 text-xs text-[var(--nota-text-muted)] min-w-0">
+      <div className="min-h-12 px-3 md:px-5 py-1 flex-wrap border-b border-[var(--nota-border)] flex items-center justify-between gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--nota-text-muted)] min-w-0">
           <span className="font-mono-tabular truncate">{formatDateFull(note.recordedAt, timezone)}</span>
           <span aria-hidden="true">·</span>
           <NoteSourceMeta source={note.source} />
@@ -353,8 +353,9 @@ export function NoteDetailView({
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
                     <button
                       type="button"
+                      aria-pressed={todo.status === 'completed'}
                       onClick={() => onToggleTodo(todo.id)}
-                      className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                      className={`todo-check mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
                         todo.status === 'completed'
                           ? 'bg-[var(--nota-accent)] border-[var(--nota-accent)] text-[var(--nota-accent-fg)]'
                           : 'border-[var(--nota-border-strong)] hover:border-[var(--nota-accent)]'
